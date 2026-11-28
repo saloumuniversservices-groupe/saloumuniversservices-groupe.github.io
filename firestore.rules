@@ -125,6 +125,19 @@ service cloud.firestore {
     }
     // Achats, fournisseurs, paiements fournisseurs, dépenses.
     function buyers() { return hasRole(['magasinier', 'comptable', 'agro']); }
+    // Devis : préparés par les vendeurs, transformés en vente ; jamais effacés sauf par un propriétaire.
+    match /quotes/{id} {
+      allow read: if sellers();
+      allow create: if sellers() && own() && request.resource.data.total is number && request.resource.data.total >= 0;
+      allow update: if sellers() && request.resource.data.no == resource.data.no;
+      allow delete: if isOwner();
+    }
+    // Comptes de caisse : apports, retraits, dépôts en banque, transferts. Personne ne modifie ni n'efface.
+    match /cashMoves/{id} {
+      allow read: if hasRole(['comptable']);
+      allow create: if hasRole(['comptable']) && own() && request.resource.data.amount is number;
+      allow update, delete: if false;
+    }
     match /suppliers/{id} { allow read: if isOwner() || isStaff(); allow create, update: if buyers(); allow delete: if isOwner(); }
     match /purchases/{id} {
       allow read: if buyers();
