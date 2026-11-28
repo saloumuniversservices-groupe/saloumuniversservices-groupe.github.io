@@ -176,7 +176,13 @@
       (out ? '<p class="oos">' + T('En rupture · disponible sur commande', 'Out of stock · available to order') + '</p><a class="btn small notify" target="_blank" rel="noopener" href="' + notifyLink(p) + '">💬 ' + T('Me prévenir sur WhatsApp', 'Notify me on WhatsApp') + '</a>' : qtyCtl(p, n)) +
       '</div></div>';
   }
-  function bump(id, d) { cart[id] = Math.max(0, (cart[id] || 0) + d); if (!cart[id]) delete cart[id]; save(); }
+  /* Le panier ne peut pas dépasser le stock disponible : le client voit tout de suite la quantité maximale. */
+  function bump(id, d) {
+    var p = products.filter(function (x) { return x.id === id; })[0], max = p && typeof p.qty === 'number' && p.unit !== 'kg' ? p.qty : null, n = Math.max(0, (cart[id] || 0) + d);
+    if (d > 0 && max !== null && n > max) { flash(T('Il ne reste que ', 'Only ') + max + T(' en stock pour cette pièce.', ' left in stock for this part.')); n = max; }
+    cart[id] = n; if (!cart[id]) delete cart[id]; save();
+  }
+  function flash(msg) { var t = document.getElementById('suFlash'); if (!t) { t = document.createElement('div'); t.id = 'suFlash'; t.setAttribute('role', 'status'); t.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:10px 16px;border-radius:10px;z-index:9999;font-size:14px;max-width:90vw;text-align:center'; document.body.appendChild(t); } t.textContent = msg; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(function () { t.hidden = true; }, 2600); }
   $('list').onclick = function (e) {
     if (e.target.id === 'more') { shown += 48; render(); return; }
     if (e.target.closest('a')) return;
