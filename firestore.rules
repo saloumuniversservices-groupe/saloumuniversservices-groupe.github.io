@@ -9,10 +9,12 @@ service cloud.firestore {
     function staffDoc() { return /databases/$(db)/documents/staff/$(me()); }
     function isStaff() { return signedIn() && exists(staffDoc()) && get(staffDoc()).data.active == true; }
     function role() { return get(staffDoc()).data.role; }
-    function hasRole(list) { return isOwner() || (isStaff() && role() in list); }
+    // Chef d'entreprise (rôle « direction ») : mêmes droits que le gérant, sauf l'équipe et les paramètres.
+    function isBoss() { return isOwner() || (isStaff() && role() == 'direction'); }
+    function hasRole(list) { return isBoss() || (isStaff() && role() in list); }
     // Ancienne liste d'administrateurs de la boutique (admin.html), gardée le temps de la bascule.
     function isLegacyAdmin() { return signedIn() && exists(/databases/$(db)/documents/admins/$(me())); }
-    function isAdmin() { return isOwner() || isLegacyAdmin() || hasRole(['agro']); }
+    function isAdmin() { return isBoss() || isLegacyAdmin() || hasRole(['agro']); }
     // Aujourd'hui (heure de Dakar = UTC), au format 2026-11-29, comme le champ « day » des ventes.
     function pad2(n) { return (n < 10 ? '0' : '') + string(n); }
     function todayKey() { return string(request.time.year()) + '-' + pad2(request.time.month()) + '-' + pad2(request.time.day()); }
@@ -39,21 +41,21 @@ service cloud.firestore {
 
     // ---------- Boutiques ----------
     // Produits : fiches (nom, prix…) par les propriétaires seulement. Employés : seulement le stock (ventes, entrées, sorties).
-    function canStock(cat) { return isOwner() || isLegacyAdmin(); }
+    function canStock(cat) { return isBoss() || isLegacyAdmin(); }
     match /products/{id} {
       allow read: if true;
       allow create: if canStock(request.resource.data.cat);
       allow update: if (canStock(resource.data.cat) && canStock(request.resource.data.cat))
         || (hasRole(['vendeur', 'atelier', 'magasinier', 'agro', 'comptable']) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'qty', 'inStock', 'updatedAt', 'updatedBy']));
-      allow delete: if isOwner();
+      allow delete: if isBoss();
     }
     // Vues 360° des produits : tout le monde les voit ; magasinier, responsable agro et propriétaires les font.
     match /spins/{pid} {
       allow read: if true;
-      allow write: if isOwner();
+      allow write: if isBoss();
       match /c/{k} {
         allow read: if true;
-        allow write: if isOwner();
+        allow write: if isBoss();
       }
     }
     // Prix d'achat : propriétaires et comptable seulement.
@@ -74,11 +76,11 @@ service cloud.firestore {
     // Paramètres (paiements, livraison, entreprise) : seuls les propriétaires les changent.
     match /settings/{id} { allow read: if true; allow write: if isOwner(); }
     // Chiffres privés du gérant (bénéfices de l'ancien logiciel…) : lus et écrits par les propriétaires seulement.
-    match /ownerData/{id} { allow read, write: if isOwner(); }
+    match /ownerData/{id} { allow read, write: if isBoss(); }
     // Caisse : ventes numérotées. Personne ne les efface ; seul un propriétaire peut annuler (motif gardé).
     match /counters/{id} {
-      allow read: if isOwner() || isStaff();
-      allow create, update: if (isOwner() || isStaff())
+      allow read: if isBoss() || isStaff();
+      allow create, update: if (isBoss() || isStaff())
         && request.resource.data.keys().hasOnly(['n'])
         && request.resource.data.n == (resource == null ? 1 : resource.data.n + 1);
     }
@@ -93,7 +95,7 @@ service cloud.firestore {
         && request.resource.data.total is number && request.resource.data.total >= 0
         && request.resource.data.items is list && request.resource.data.items.size() <= 100
         && request.resource.data.pay in ['especes', 'wave', 'om', 'credit', 'cheque', 'echange'];
-      allow update: if isOwner()
+      allow update: if isBoss()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancelReason', 'cancelBy', 'cancelAt'])
         && request.resource.data.status == 'annulee';
       allow delete: if false;
@@ -102,18 +104,18 @@ service cloud.firestore {
       allow create: if validOrder();
       allow read: if isAdmin() || hasRole(['comptable']);
       allow update: if isAdmin();
-      allow delete: if isOwner();
+      allow delete: if isBoss();
     }
     match /track/{no} {
       allow get: if true;
       allow list: if isAdmin();
       allow create: if validTrack(no) && !exists(/databases/$(db)/documents/track/$(no));
       allow update: if isAdmin();
-      allow delete: if isOwner();
+      allow delete: if isBoss();
     }
     match /admins/{email} {
       allow read: if isAdmin();
-      allow write: if isOwner();
+      allow write: if isBoss();
     }
 
     // Clients : nom et téléphone visibles pour faire une vente ou recevoir une voiture ; l'historique (ventes, paiements) n'est pas lisible.
@@ -124,7 +126,7 @@ service cloud.firestore {
       allow read: if hasRole(['vendeur', 'agro', 'comptable', 'atelier']);
       allow create: if sellers();
       allow update: if hasRole(['comptable']);
-      allow delete: if isOwner();
+      allow delete: if isBoss();
     }
     match /payments/{id} {
       allow read: if hasRole(['comptable']);
@@ -143,7 +145,7 @@ service cloud.firestore {
       allow read: if hasRole(['comptable']);
       allow create: if hasRole(['comptable']) && own() && request.resource.data.total is number && request.resource.data.total >= 0;
       allow update: if hasRole(['comptable']) && request.resource.data.no == resource.data.no;
-      allow delete: if isOwner();
+      allow delete: if isBoss();
     }
     // Comptes de caisse : apports, retraits, dépôts en banque, transferts. Personne ne modifie ni n'efface.
     match /cashMoves/{id} {
@@ -151,12 +153,12 @@ service cloud.firestore {
       allow create: if hasRole(['comptable']) && own() && request.resource.data.amount is number;
       allow update, delete: if false;
     }
-    match /suppliers/{id} { allow read: if buyers(); allow create, update: if buyers(); allow delete: if isOwner(); }
+    match /suppliers/{id} { allow read: if buyers(); allow create, update: if buyers(); allow delete: if isBoss(); }
     match /purchases/{id} {
       allow read: if buyers();
       allow create: if buyers() && own();
       allow update: if buyers() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'receivedAt', 'receivedBy', 'returns', 'avoir'])
-        && (request.resource.data.status != 'annulee' || isOwner());
+        && (request.resource.data.status != 'annulee' || isBoss());
       allow delete: if false;
     }
     match /supplierPayments/{id} {
@@ -167,12 +169,12 @@ service cloud.firestore {
     match /expenses/{id} {
       allow read: if hasRole(['comptable']);
       allow create: if hasRole(['comptable']) && own() && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.status == 'ok';
-      allow update: if isOwner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancelReason', 'cancelBy']) && request.resource.data.status == 'annulee';
+      allow update: if isBoss() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancelReason', 'cancelBy']) && request.resource.data.status == 'annulee';
       allow delete: if false;
     }
     // Atelier : véhicules, réparations, rendez-vous. Le chef d'atelier travaille ; le comptable facture.
     function garage() { return hasRole(['atelier', 'comptable']); }
-    match /vehicles/{id} { allow read: if garage(); allow create, update: if garage(); allow delete: if isOwner(); }
+    match /vehicles/{id} { allow read: if garage(); allow create, update: if garage(); allow delete: if isBoss(); }
     match /repairs/{id} {
       allow read: if garage();
       allow create, update: if garage();
@@ -188,13 +190,13 @@ service cloud.firestore {
       allow create, update: if garage();
       allow update: if hasRole(['ouvrier']) && resource.data.get('assignee', '') == me() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photos'])
         && request.resource.data.photos.size() > resource.data.get('photos', []).size();
-      allow delete: if isOwner();
+      allow delete: if isBoss();
     }
-    match /appointments/{id} { allow read: if hasRole(['atelier', 'comptable']); allow create, update: if hasRole(['atelier', 'comptable']); allow delete: if isOwner(); }
+    match /appointments/{id} { allow read: if hasRole(['atelier', 'comptable']); allow create, update: if hasRole(['atelier', 'comptable']); allow delete: if isBoss(); }
     // Catalogue de main d'œuvre : lu par l'atelier et le comptable (prix cachés à l'écran du chef d'atelier), changé par les propriétaires.
-    match /labor/{id} { allow read: if hasRole(['atelier', 'comptable']); allow write: if isOwner(); }
+    match /labor/{id} { allow read: if hasRole(['atelier', 'comptable']); allow write: if isBoss(); }
     // Intervenants (mécaniciens) : le chef d'atelier et les propriétaires les gèrent.
-    match /mechanics/{id} { allow read: if hasRole(['atelier', 'comptable']); allow create, update: if hasRole(['atelier']); allow delete: if isOwner(); }
+    match /mechanics/{id} { allow read: if hasRole(['atelier', 'comptable']); allow create, update: if hasRole(['atelier']); allow delete: if isBoss(); }
 
     // ---------- Logiciel de gestion ----------
     // Personnel : seuls les propriétaires invitent, modifient ou retirent.
@@ -202,7 +204,7 @@ service cloud.firestore {
     match /staff/{email} {
       allow read: if isOwner() || (signedIn() && me() == email);
       allow create, update, delete: if isOwner()
-        && (request.resource == null || (request.resource.data.role in ['vendeur','magasinier','atelier','comptable','agro','ouvrier']
+        && (request.resource == null || (request.resource.data.role in ['vendeur','magasinier','atelier','comptable','agro','ouvrier','direction']
             && str(request.resource.data.email, 120) && request.resource.data.email == email));
       allow update: if signedIn() && me() == email && exists(staffDoc())
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeen', 'status', 'name'])
@@ -211,13 +213,13 @@ service cloud.firestore {
     }
     // Journal : chacun écrit ses propres actions, personne ne modifie ni n'efface. Lecture : propriétaires.
     match /journal/{id} {
-      allow create: if (isOwner() || isStaff())
+      allow create: if (isBoss() || isStaff())
         && request.resource.data.keys().hasOnly(['type', 'text', 'by', 'byName', 'at', 'extra'])
         && request.resource.data.by == me()
         && request.resource.data.at == request.time
         && str(request.resource.data.text, 300)
         && request.resource.data.type in ['equipe', 'connexion', 'argent', 'stock', 'vente', 'achat', 'atelier', 'annulation', 'reglage'];
-      allow read: if isOwner();
+      allow read: if isBoss();
       allow update, delete: if false;
     }
   }
