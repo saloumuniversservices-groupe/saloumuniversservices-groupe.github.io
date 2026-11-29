@@ -70,6 +70,8 @@ service cloud.firestore {
     }
     // Paramètres (paiements, livraison, entreprise) : seuls les propriétaires les changent.
     match /settings/{id} { allow read: if true; allow write: if isOwner(); }
+    // Chiffres privés du gérant (bénéfices de l'ancien logiciel…) : lus et écrits par les propriétaires seulement.
+    match /ownerData/{id} { allow read, write: if isOwner(); }
     // Caisse : ventes numérotées. Personne ne les efface ; seul un propriétaire peut annuler (motif gardé).
     match /counters/{id} {
       allow read: if isOwner() || isStaff();
