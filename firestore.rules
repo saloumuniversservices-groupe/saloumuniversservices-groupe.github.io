@@ -196,6 +196,18 @@ service cloud.firestore {
         && request.resource.data.photos.size() > resource.data.get('photos', []).size();
       allow delete: if isBoss();
     }
+    // Patrimoine de l'entreprise (terrains, bâtiments, matériel) et achats pour l'entreprise (pas pour revendre) :
+    // seulement le gérant et le comptable. Rien ne s'efface : on annule avec un motif.
+    match /assets/{id} {
+      allow read, update: if hasRole(['comptable']);
+      allow create: if hasRole(['comptable']) && request.resource.data.by == me() && request.resource.data.status == 'garde';
+      allow delete: if false;
+    }
+    match /companyBuys/{id} {
+      allow read, update: if hasRole(['comptable']);
+      allow create: if hasRole(['comptable']) && request.resource.data.by == me() && request.resource.data.status == 'ok';
+      allow delete: if false;
+    }
     // Véhicules à revendre : l'atelier voit le véhicule, ses pièces et le travail ; tout l'argent est à part (resaleCarsPrivate).
     match /resaleCars/{id} {
       allow read: if garage();
