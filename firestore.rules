@@ -196,6 +196,19 @@ service cloud.firestore {
         && request.resource.data.photos.size() > resource.data.get('photos', []).size();
       allow delete: if isBoss();
     }
+    // Véhicules à revendre : l'atelier voit le véhicule, ses pièces et le travail ; tout l'argent est à part (resaleCarsPrivate).
+    match /resaleCars/{id} {
+      allow read: if garage();
+      allow create: if hasRole(['comptable']) && request.resource.data.by == me() && request.resource.data.status == 'achete';
+      allow update: if hasRole(['comptable'])
+        || (hasRole(['atelier']) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['parts', 'labor', 'photos', 'status', 'updatedAt', 'updatedBy'])
+            && request.resource.data.status in ['achete', 'reparation', 'pret'] && resource.data.status in ['achete', 'reparation', 'pret']);
+      allow delete: if false;
+    }
+    match /resaleCarsPrivate/{id} {
+      allow read, create, update: if hasRole(['comptable']);
+      allow delete: if false;
+    }
     match /appointments/{id} { allow read: if hasRole(['atelier', 'comptable']); allow create, update: if hasRole(['atelier', 'comptable']); allow delete: if isBoss(); }
     // Catalogue de main d'œuvre : lu par l'atelier et le comptable (prix cachés à l'écran du chef d'atelier), changé par les propriétaires.
     match /labor/{id} { allow read: if hasRole(['atelier', 'comptable']); allow write: if isBoss(); }
