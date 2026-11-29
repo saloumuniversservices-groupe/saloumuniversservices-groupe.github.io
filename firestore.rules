@@ -176,16 +176,17 @@ service cloud.firestore {
     match /repairs/{id} {
       allow read: if garage();
       allow create, update: if garage();
-      // L'ouvrier ajoute seulement des photos (il ne lit pas le dossier : pas de client, pas de prix).
-      allow update: if hasRole(['ouvrier']) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photos'])
+      // L'ouvrier ajoute seulement des photos, et seulement sur la voiture qu'on lui a confiée (il ne lit pas le dossier : pas de client, pas de prix).
+      allow update: if hasRole(['ouvrier']) && get(/databases/$(db)/documents/jobs/$(id)).data.get('assignee', '') == me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photos'])
         && request.resource.data.photos.size() > resource.data.get('photos', []).size();
       allow delete: if false;
     }
-    // Fiche « travail » pour l'ouvrier : plaque, modèle, travail demandé, photos. Rien d'autre.
+    // Fiche « travail » pour l'ouvrier : plaque, modèle, travaux, photos. Il ne voit que les voitures qu'on lui a confiées.
     match /jobs/{id} {
-      allow read: if hasRole(['atelier', 'ouvrier', 'comptable']);
+      allow read: if hasRole(['atelier', 'comptable']) || (hasRole(['ouvrier']) && resource.data.get('assignee', '') == me());
       allow create, update: if garage();
-      allow update: if hasRole(['ouvrier']) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photos'])
+      allow update: if hasRole(['ouvrier']) && resource.data.get('assignee', '') == me() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photos'])
         && request.resource.data.photos.size() > resource.data.get('photos', []).size();
       allow delete: if isOwner();
     }
