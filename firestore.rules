@@ -92,7 +92,7 @@ service cloud.firestore {
         && request.resource.data.status == 'validee'
         && request.resource.data.total is number && request.resource.data.total >= 0
         && request.resource.data.items is list && request.resource.data.items.size() <= 100
-        && request.resource.data.pay in ['especes', 'wave', 'om', 'credit'];
+        && request.resource.data.pay in ['especes', 'wave', 'om', 'credit', 'cheque', 'echange'];
       allow update: if isOwner()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancelReason', 'cancelBy', 'cancelAt'])
         && request.resource.data.status == 'annulee';
@@ -189,7 +189,11 @@ service cloud.firestore {
         && request.resource.data.photos.size() > resource.data.get('photos', []).size();
       allow delete: if isOwner();
     }
-    match /appointments/{id} { allow read: if hasRole(['atelier']); allow create, update: if hasRole(['atelier']); allow delete: if isOwner(); }
+    match /appointments/{id} { allow read: if hasRole(['atelier', 'comptable']); allow create, update: if hasRole(['atelier', 'comptable']); allow delete: if isOwner(); }
+    // Catalogue de main d'œuvre : lu par l'atelier et le comptable (prix cachés à l'écran du chef d'atelier), changé par les propriétaires.
+    match /labor/{id} { allow read: if hasRole(['atelier', 'comptable']); allow write: if isOwner(); }
+    // Intervenants (mécaniciens) : le chef d'atelier et les propriétaires les gèrent.
+    match /mechanics/{id} { allow read: if hasRole(['atelier', 'comptable']); allow create, update: if hasRole(['atelier']); allow delete: if isOwner(); }
 
     // ---------- Logiciel de gestion ----------
     // Personnel : seuls les propriétaires invitent, modifient ou retirent.
