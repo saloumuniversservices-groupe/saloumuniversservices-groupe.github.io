@@ -9,9 +9,13 @@ service cloud.firestore {
     function staffDoc() { return /databases/$(db)/documents/staff/$(me()); }
     function isStaff() { return signedIn() && exists(staffDoc()) && get(staffDoc()).data.active == true; }
     function role() { return get(staffDoc()).data.role; }
-    // Chef d'entreprise (rôle « direction ») : mêmes droits que le gérant, sauf l'équipe et les paramètres.
-    function isBoss() { return isOwner() || (isStaff() && role() == 'direction'); }
-    function hasRole(list) { return isBoss() || (isStaff() && role() in list); }
+    // Chef d'entreprise (rôle « direction ») : le gérant coche ce qu'il peut voir et faire (champ perms).
+    // « patron » = tout comme le gérant, sauf l'équipe et les paramètres ; les autres cases = les droits d'un rôle.
+    function perms() { return get(staffDoc()).data.get('perms', []); }
+    function isDir() { return isStaff() && role() == 'direction'; }
+    function isBoss() { return isOwner() || (isDir() && 'patron' in perms()); }
+    function figures() { return isBoss() || (isDir() && 'chiffres' in perms()); }
+    function hasRole(list) { return isOwner() || (isStaff() && (role() in list || (role() == 'direction' && (perms().hasAny(list) || 'patron' in perms())))); }
     // Ancienne liste d'administrateurs de la boutique (admin.html), gardée le temps de la bascule.
     function isLegacyAdmin() { return signedIn() && exists(/databases/$(db)/documents/admins/$(me())); }
     function isAdmin() { return isBoss() || isLegacyAdmin() || hasRole(['agro']); }
@@ -76,7 +80,7 @@ service cloud.firestore {
     // Paramètres (paiements, livraison, entreprise) : seuls les propriétaires les changent.
     match /settings/{id} { allow read: if true; allow write: if isOwner(); }
     // Chiffres privés du gérant (bénéfices de l'ancien logiciel…) : lus et écrits par les propriétaires seulement.
-    match /ownerData/{id} { allow read, write: if isBoss(); }
+    match /ownerData/{id} { allow read: if figures(); allow write: if isBoss(); }
     // Caisse : ventes numérotées. Personne ne les efface ; seul un propriétaire peut annuler (motif gardé).
     match /counters/{id} {
       allow read: if isBoss() || isStaff();
@@ -219,7 +223,7 @@ service cloud.firestore {
         && request.resource.data.at == request.time
         && str(request.resource.data.text, 300)
         && request.resource.data.type in ['equipe', 'connexion', 'argent', 'stock', 'vente', 'achat', 'atelier', 'annulation', 'reglage'];
-      allow read: if isBoss();
+      allow read: if figures();
       allow update, delete: if false;
     }
   }
