@@ -177,10 +177,12 @@ service cloud.firestore {
     match /payAdvances/{id} { allow read, create, update: if payOk(); allow delete: if false; }
     match /cashMoves/{id} {
       allow read: if hasRole(['comptable']);
-      // Seul le gérant note un apport, un retrait ou un dépôt en banque, avec un motif. Plus de solde de départ ni d'écart à la main.
-      allow create: if isBoss() && own() && request.resource.data.amount is number && request.resource.data.amount > 0
-        && request.resource.data.type in ['apport', 'retrait', 'banque']
-        && request.resource.data.note is string && request.resource.data.note.size() >= 4;
+      // Seul le gérant note un apport, un retrait ou un dépôt en banque, avec un motif.
+      // Écart de comptage : le gérant seul (pas le chef d'entreprise), avec le sens (manque ou trop) et un motif.
+      allow create: if own() && request.resource.data.amount is number && request.resource.data.amount > 0
+        && request.resource.data.note is string && request.resource.data.note.size() >= 4
+        && ((isBoss() && request.resource.data.type in ['apport', 'retrait', 'banque'])
+          || (isOwner() && request.resource.data.type == 'ecart' && request.resource.data.sens in ['plus', 'moins']));
       allow update, delete: if false;
     }
     match /suppliers/{id} { allow read: if buyers(); allow create, update: if buyers(); allow delete: if isBoss(); }
