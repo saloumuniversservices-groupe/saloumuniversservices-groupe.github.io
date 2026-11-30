@@ -155,7 +155,16 @@ service cloud.firestore {
     }
     // Comptes de caisse : apports, retraits, dépôts en banque, transferts. Personne ne modifie ni n'efface.
     // Comptes d'argent repris de l'ancien logiciel : le gérant les crée et corrige leur solde ; chaque correction reste écrite (motif, date, auteur).
-    match /accounts/{id} { allow read: if hasRole(['comptable']); allow create, update: if isBoss(); allow delete: if false; }
+    match /accounts/{id} {
+      allow read: if hasRole(['comptable']);
+      allow create: if isBoss();
+      // La répartition du solde de départ et son écart s'écrivent une seule fois, puis ne changent plus.
+      allow update: if isBoss()
+        && (!('startSplit' in resource.data) || request.resource.data.startSplit == resource.data.startSplit)
+        && (!('startAdjust' in resource.data) || request.resource.data.startAdjust == resource.data.startAdjust)
+        && (!('startAdjust' in request.resource.data) || 'startAdjust' in resource.data || !('startSplit' in resource.data));
+      allow delete: if false;
+    }
     match /accountFixes/{id} {
       allow read: if hasRole(['comptable']);
       // Plus de correction à la main : seuls les transferts entre comptes (deux lignes liées) sont permis.
