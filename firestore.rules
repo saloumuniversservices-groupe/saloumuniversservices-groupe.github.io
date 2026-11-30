@@ -16,6 +16,8 @@ service cloud.firestore {
     function isBoss() { return isOwner() || (isDir() && 'patron' in perms()); }
     function figures() { return isBoss() || (isDir() && 'chiffres' in perms()); }
     function hasRole(list) { return isOwner() || (isStaff() && (role() in list || (role() == 'direction' && (perms().hasAny(list) || 'patron' in perms())))); }
+    // Paie : le gérant ; le comptable seulement si le gérant l'a autorisé (settings/options.payComptable).
+    function payOk() { return isBoss() || (hasRole(['comptable']) && get(/databases/$(db)/documents/settings/options).data.get('payComptable', false) == true); }
     // Ancienne liste d'administrateurs de la boutique (admin.html), gardée le temps de la bascule.
     function isLegacyAdmin() { return signedIn() && exists(/databases/$(db)/documents/admins/$(me())); }
     function isAdmin() { return isBoss() || isLegacyAdmin() || hasRole(['agro']); }
@@ -159,6 +161,9 @@ service cloud.firestore {
       allow create: if isBoss() && request.resource.data.by == me() && request.resource.data.amount is number && request.resource.data.reason is string;
       allow update, delete: if false;
     }
+    match /payStaff/{id} { allow read, create, update: if payOk(); allow delete: if false; }
+    match /paySlips/{id} { allow read, create, update: if payOk(); allow delete: if false; }
+    match /payAdvances/{id} { allow read, create, update: if payOk(); allow delete: if false; }
     match /cashMoves/{id} {
       allow read: if hasRole(['comptable']);
       allow create: if hasRole(['comptable']) && own() && request.resource.data.amount is number;
