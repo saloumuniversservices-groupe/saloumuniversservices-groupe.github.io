@@ -168,8 +168,10 @@ service cloud.firestore {
     match /payAdvances/{id} { allow read, create, update: if payOk(); allow delete: if false; }
     match /cashMoves/{id} {
       allow read: if hasRole(['comptable']);
-      // Plus de mouvement d'argent à la main (apport, retrait, écart) : décision du gérant du 30/11/2026. L'histoire reste lisible.
-      allow create: if false;
+      // Seul le gérant note un apport, un retrait ou un dépôt en banque, avec un motif. Plus de solde de départ ni d'écart à la main.
+      allow create: if isBoss() && own() && request.resource.data.amount is number && request.resource.data.amount > 0
+        && request.resource.data.type in ['apport', 'retrait', 'banque']
+        && request.resource.data.note is string && request.resource.data.note.size() >= 4;
       allow update, delete: if false;
     }
     match /suppliers/{id} { allow read: if buyers(); allow create, update: if buyers(); allow delete: if isBoss(); }
