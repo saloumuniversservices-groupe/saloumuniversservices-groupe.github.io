@@ -168,7 +168,8 @@ service cloud.firestore {
     match /payAdvances/{id} { allow read, create, update: if payOk(); allow delete: if false; }
     match /cashMoves/{id} {
       allow read: if hasRole(['comptable']);
-      allow create: if hasRole(['comptable']) && own() && request.resource.data.amount is number;
+      // Plus de mouvement d'argent à la main (apport, retrait, écart) : décision du gérant du 30/11/2026. L'histoire reste lisible.
+      allow create: if false;
       allow update, delete: if false;
     }
     match /suppliers/{id} { allow read: if buyers(); allow create, update: if buyers(); allow delete: if isBoss(); }
