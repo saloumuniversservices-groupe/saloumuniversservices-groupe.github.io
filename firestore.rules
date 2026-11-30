@@ -158,7 +158,9 @@ service cloud.firestore {
     match /accounts/{id} { allow read: if hasRole(['comptable']); allow create, update: if isBoss(); allow delete: if false; }
     match /accountFixes/{id} {
       allow read: if hasRole(['comptable']);
-      allow create: if isBoss() && request.resource.data.by == me() && request.resource.data.amount is number && request.resource.data.reason is string;
+      // Plus de correction à la main : seuls les transferts entre comptes (deux lignes liées) sont permis.
+      allow create: if isBoss() && request.resource.data.by == me() && request.resource.data.amount is number && request.resource.data.reason is string
+        && request.resource.data.kind == 'transfert' && request.resource.data.xfer is string;
       allow update, delete: if false;
     }
     match /payStaff/{id} { allow read, create, update: if payOk(); allow delete: if false; }
