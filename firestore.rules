@@ -3,8 +3,9 @@ rules_version = '2';
 // Propriétaires : voient tout, invitent et retirent le personnel. Personne ne peut effacer le journal.
 service cloud.firestore {
   match /databases/{db}/documents {
-    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
-    function me() { return request.auth.token.email.lower(); }
+    // Connexion avec Google (e-mail vérifié) ou par téléphone (code SMS) : l'identifiant est l'e-mail ou le numéro +221…
+    function signedIn() { return request.auth != null && (request.auth.token.get('email_verified', false) == true || request.auth.token.get('phone_number', '') != ''); }
+    function me() { return request.auth.token.get('email', '') != '' ? request.auth.token.email.lower() : request.auth.token.get('phone_number', ''); }
     function isOwner() { return signedIn() && me() in ['mandiayembow4@gmail.com', 'sunsgroupesarl@gmail.com']; }
     function staffDoc() { return /databases/$(db)/documents/staff/$(me()); }
     function isStaff() { return signedIn() && exists(staffDoc()) && get(staffDoc()).data.active == true; }
