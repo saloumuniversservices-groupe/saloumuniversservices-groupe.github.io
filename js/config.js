@@ -1,3 +1,41 @@
+/* Heure du site : toujours l'heure exacte de Dakar, même si l'appareil du client a une mauvaise heure ou un mauvais fuseau.
+   L'écart avec l'heure du serveur est mesuré et gardé ; dates et heures sont comptées à l'heure de Dakar (GMT). */
+(function () {
+  if (typeof Reflect === 'undefined' || !window.Intl || window.SU_CLOCK) return;
+  var RD = Date, P = RD.prototype, off = 0;
+  try { off = +localStorage.getItem('su_skew') || 0; } catch (e) {}
+  var LOCAL_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;
+  function SD() {
+    var a = [].slice.call(arguments);
+    if (!new.target) return new SD().toString();
+    if (!a.length) return Reflect.construct(RD, [RD.now() + off], new.target);
+    if (a.length >= 2) return Reflect.construct(RD, [RD.UTC.apply(null, a)], new.target);
+    if (typeof a[0] === 'string' && LOCAL_ISO.test(a[0])) return Reflect.construct(RD, [a[0] + 'Z'], new.target);
+    return Reflect.construct(RD, a, new.target);
+  }
+  SD.prototype = P; SD.UTC = RD.UTC; SD.parse = function (x) { return typeof x === 'string' && LOCAL_ISO.test(x) ? RD.parse(x + 'Z') : RD.parse(x); };
+  SD.now = function () { return RD.now() + off; };
+  ['FullYear', 'Month', 'Date', 'Day', 'Hours', 'Minutes', 'Seconds', 'Milliseconds'].forEach(function (k) {
+    P['get' + k] = P['getUTC' + k]; if (k !== 'Day') P['set' + k] = P['setUTC' + k];
+  });
+  P.getTimezoneOffset = function () { return 0; };
+  var DZ = 'Africa/Dakar', withZ = function (o) { o = Object.assign({}, o || {}); if (!o.timeZone) o.timeZone = DZ; return o; };
+  var tls = P.toLocaleString, tld = P.toLocaleDateString, tlt = P.toLocaleTimeString;
+  P.toLocaleString = function (l, o) { return tls.call(this, l, withZ(o)); };
+  P.toLocaleDateString = function (l, o) { return tld.call(this, l, withZ(o)); };
+  P.toLocaleTimeString = function (l, o) { return tlt.call(this, l, withZ(o)); };
+  var DTF = Intl.DateTimeFormat, NDTF = function (l, o) { return new DTF(l, withZ(o)); };
+  NDTF.prototype = DTF.prototype; NDTF.supportedLocalesOf = DTF.supportedLocalesOf; Intl.DateTimeFormat = NDTF;
+  window.Date = SD;
+  window.SU_CLOCK = { real: RD, get: function () { return off; } };
+  var t0 = RD.now();
+  fetch('robots.txt?c=' + t0, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+    var h = r.headers.get('date'), srv = h ? RD.parse(h) : 0; if (!srv) return;
+    var skew = Math.round(srv + 500 - (t0 + (RD.now() - t0) / 2));
+    off = Math.abs(skew) >= 60000 ? skew : 0;
+    try { if (off) localStorage.setItem('su_skew', String(off)); else localStorage.removeItem('su_skew'); } catch (e) {}
+  }).catch(function () {});
+})();
 /* Boutique SUNS : réglages de base.
    FIREBASE : à remplir avec la configuration du projet Firebase de la boutique (Console Firebase › Paramètres du projet › Vos applications › Web). */
 window.SHOP_FIREBASE = {
