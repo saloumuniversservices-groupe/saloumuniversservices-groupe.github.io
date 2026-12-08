@@ -27,7 +27,7 @@ suivi de commande, pages légales. Publié par GitHub Pages sur https://saloumun
 - Pour voir le site : `python3 -m http.server 8000` puis http://localhost:8000. Les boutiques lisent la vraie base Firestore (projet `suns-boutique`).
 
 ## Numéros de version des fichiers (cache)
-Les pages chargent les fichiers avec un numéro (`style.css?v=…`, `js/shop.js?v=…`, `js/config.js?v=…`, `js/spin.js?v=…`, `js/track.js?v=…`, `js/bmw.js?v=…`).
+Les pages chargent les fichiers avec un numéro (`style.css?v=…`, `js/shop.js?v=…`, `js/config.js?v=…`, `js/track.js?v=…`, `js/bmw.js?v=…`).
 Quand vous modifiez l'un de ces fichiers, augmentez son numéro **dans toutes les pages qui le chargent**
 (`grep -l 'shop.js?v=' *.html`), sinon les visiteurs gardent l'ancienne version.
 
@@ -36,7 +36,7 @@ Quand vous modifiez l'un de ces fichiers, augmentez son numéro **dans toutes le
 - `boutique-*.html` et `shop-*.html` ne contiennent qu'un `<div id="shop" data-lang data-cats data-shop>`. Toute la boutique est dans `js/shop.js`.
 - `js/config.js` : Firebase, catégories, unités et réglages par défaut de la boutique (`window.SHOP_*`).
 - `js/bmw.js` : liste des modèles BMW (compatibilité des pièces). `js/track.js` : suivi de commande.
-- `js/spin.js` existe à l'identique dans le dépôt `gestion`. Une correction se recopie dans l'autre.
+- Vue 360° retirée (décision du propriétaire, 08/12/2026) : `js/spin.js` n'existe plus, les boutiques montrent seulement les photos (gardées chez Cloudflare, medias.saloumuniversservices-groupe.com).
 - `admin.html` ne sert plus : il redirige vers le logiciel de gestion (https://gestion.saloumuniversservices-groupe.com).
 - `sitemap.xml` et `robots.txt` : à mettre à jour quand une page publique est ajoutée.
 

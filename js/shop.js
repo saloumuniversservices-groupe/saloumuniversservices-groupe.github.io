@@ -168,7 +168,6 @@
     return '<div class="pcard' + (out ? ' out' : '') + '" data-open="' + p.id + '">' +
       (p.photo ? '<img src="' + p.photo + '" alt="' + esc(pname(p)) + '" loading="lazy" decoding="async" width="300" height="300">' : '<div class="noimg">' + (catOf(p.cat).ico || '') + '</div>') +
       (pr !== p.price ? '<span class="promo">-' + Math.round(100 - pr * 100 / p.price) + ' %</span>' : '') +
-      (p.spin ? '<span class="b360">360°</span>' : '') +
       '<div class="pbody">' + badge(c) + '<h3>' + esc(pname(p)) + '</h3>' +
       (p.ref ? '<p class="ref">' + esc(p.ref) + '</p>' : '') +
       (p.cond && COND[p.cond] ? '<p class="ref">' + COND[p.cond][FR ? 0 : 1] + '</p>' : '') +
@@ -211,7 +210,6 @@
     var share = pname(p) + ' – ' + money(pr) + ' F / ' + unit(p.unit) + '\n' + link;
     var ask = T('Bonjour, cette pièce est-elle compatible avec ma BMW ', 'Hello, does this part fit my BMW ') + (veh.model ? veh.model + ' ' + (veh.year || '') : '…') + ' ?\n' + pname(p) + (p.ref ? ' (' + p.ref + ')' : '') + '\n' + link;
     sheet('<div class="shead"><h3>' + esc(pname(p)) + '</h3><button class="x" data-close aria-label="' + T('Fermer', 'Close') + '">✕</button></div>' +
-      (p.spin ? '<div id="spinBox" class="spinbox"><p class="muted small center">' + T('Chargement de la vue 360°…', 'Loading the 360° view…') + '</p></div>' : '') +
       (photos.length ? '<img id="gMain" class="gmain" src="' + photos[0] + '" alt="' + esc(pname(p)) + '">' + (photos.length > 1 ? '<div class="thumbs">' + photos.map(function (ph, i) { return '<img src="' + ph + '" data-g="' + i + '" class="' + (i ? '' : 'on') + '" alt="' + T('Photo ', 'Photo ') + (i + 1) + '">'; }).join('') + '</div>' : '') : '') +
       badge(c) +
       '<p class="price big">' + (pr !== p.price ? '<s>' + money(p.price) + '</s> ' : '') + money(pr) + ' F <span>/ ' + unit(p.unit) + '</span></p>' +
@@ -226,7 +224,6 @@
       (p.inStock === false ? '<div class="note">' + T('Cette pièce est en rupture pour le moment. Écrivez-nous : nous vous prévenons dès son retour, ou nous la commandons pour vous.', 'This part is out of stock for now. Message us: we tell you when it is back, or we order it for you.') + '</div><a class="btn wide notify" target="_blank" rel="noopener" href="' + notifyLink(p) + '">💬 ' + T('Me prévenir sur WhatsApp', 'Notify me on WhatsApp') + '</a>' : '<div id="pq">' + qtyCtl(p, cart[p.id] || 0) + '</div>') +
       (p.cat === 'bmw' ? '<a class="btn ghost dark wide" target="_blank" rel="noopener" href="https://wa.me/' + S.wa.bmw + '?text=' + encodeURIComponent(ask) + '">💬 ' + T('Vérifier la compatibilité sur WhatsApp', 'Check fit on WhatsApp') + '</a>' : '') +
       '<a class="btn ghost dark wide" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(share) + '">↗ ' + T('Partager ce produit', 'Share this product') + '</a>');
-    if (p.spin && window.SPIN) window.SPIN.load(db, p.id).then(function (rows) { var bx = $('spinBox'); if (bx) { if (rows.length) window.SPIN.viewer(bx, rows, { alt: pname(p), hint: T('Glissez pour tourner · double-touchez pour zoomer', 'Drag to rotate · double-tap to zoom') }); else bx.remove(); } }).catch(function () { var bx = $('spinBox'); if (bx) bx.remove(); });
     $('sheetIn').onclick = function (e) {
       var g = e.target.closest('[data-g]');
       if (g) { $('gMain').src = photos[+g.dataset.g]; [].forEach.call(document.querySelectorAll('.thumbs img'), function (t) { t.classList.toggle('on', t === g); }); return; }
