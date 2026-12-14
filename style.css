@@ -210,3 +210,5 @@ body.brand-auto .cartbtn{background:#d9382f}
 .btn.paid{background:#173d12!important;color:#fff!important;border-color:#173d12!important}
 .payrow{display:flex;align-items:center;gap:8px;border:1px solid #e3e7df;border-radius:10px;padding:6px 10px;margin:6px 0;background:#fff}.payrow .btn{margin:0}.paybox .payamt{font-size:26px!important;font-weight:800}
 .payrow .small{min-width:110px}.payrow b{flex:1;font-size:16px}
+/* Photos des pièces : toujours carrées et montrées en entier (avant, la hauteur restait à 300 px et la photo était coupée). */
+.pcard img{height:auto}
