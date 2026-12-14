@@ -37,6 +37,12 @@ Quand vous modifiez l'un de ces fichiers, augmentez son numéro **dans toutes le
 - `js/config.js` : Firebase, catégories, unités et réglages par défaut de la boutique (`window.SHOP_*`).
 - `js/bmw.js` : liste des modèles BMW (compatibilité des pièces). `js/track.js` : suivi de commande.
 - Vue 360° retirée (décision du propriétaire, 08/12/2026) : `js/spin.js` n'existe plus, les boutiques montrent seulement les photos (gardées chez Cloudflare, medias.saloumuniversservices-groupe.com).
+- **Petites photos des pièces** (demande du propriétaire, 14/12/2026 : « je ne vois pas les photos en ligne », choix « petites photos + photos d'abord ») :
+  une pièce sans photo montre la petite photo de sa fiche (champ `thumb` du logiciel, `data/frey-img/<n>.jpg` du dépôt `gestion`), refaite pour le site dans
+  `img/pieces/<n>.jpg` (480 × 480, fond blanc, la pièce au milieu et peu agrandie pour ne pas être floue, **aucun signe du fournisseur**, notre logo Saloum Automobile).
+  Dans `js/shop.js` : `PIECES` (les 908 numéros disponibles), `mini()`, `pic()`, `picRank()`. Une vraie photo sur la fiche (`photo`) remplace toujours la petite.
+  Ordre de la liste : en stock d'abord, puis les pièces avec une vraie photo, puis celles avec une petite photo, puis par nom.
+  Pour en ajouter : `outils/petites-photos.py` du dépôt `gestion` (il écarte les boîtes, sachets et mots du fournisseur), puis ajouter les numéros à `PIECES` et augmenter `shop.js?v=`.
 - `admin.html` ne sert plus : il redirige vers le logiciel de gestion (https://gestion.saloumuniversservices-groupe.com).
 - `sitemap.xml` et `robots.txt` : à mettre à jour quand une page publique est ajoutée.
 
