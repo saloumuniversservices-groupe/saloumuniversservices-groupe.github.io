@@ -20,7 +20,7 @@
   var mini = function (p) { var m = /frey-img\/(\d+)\.jpg/.exec(p.thumb || ''); return m && PIECES.indexOf(' ' + m[1] + ' ') >= 0 ? 'img/pieces/' + m[1] + '.jpg' : ''; };
   var pic = function (p) { return p.photo || mini(p); };
   var picRank = function (p) { return p.photo ? 2 : (mini(p) ? 1 : 0); };
-  var weighed = function (p) { return (p.cat === 'agro' || p.cat === 'legumes' || p.cat === 'tilapia') && p.unit === 'kg'; };
+  var weighed = function (p) { return (p.cat === 'agro' || p.cat === 'legumes' || p.cat === 'cereales' || p.cat === 'tilapia') && p.unit === 'kg'; };
   var catOf = function (id) { return CATS.filter(function (c) { return c.id === id; })[0] || {}; };
   var store = { get: function (k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }, set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
   cart = store.get('suns_cart' + SHOPK, {}); veh = store.get('suns_bmw', {}); onlyCompat = !!veh.only;
@@ -110,7 +110,7 @@
     firebase.initializeApp(window.SHOP_FIREBASE);
     db = firebase.firestore();
     db.collection('settings').doc('shop').onSnapshot(function (d) {
-      if (d.exists) { var v = d.data(); for (var k in v) S[k] = v[k]; }
+      if (d.exists) { var v = d.data(); for (var k in v) S[k] = v[k]; if (S.wa && !S.wa.cereales) S.wa.cereales = S.wa.legumes || S.wa.agro; /* céréales : même numéro que les légumes tant qu'il n'est pas réglé */ }
       $('shopNotice').innerHTML = S.notice ? '<div class="note">' + esc(S.notice) + '</div>' : '';
       render();
     }, function () {});
