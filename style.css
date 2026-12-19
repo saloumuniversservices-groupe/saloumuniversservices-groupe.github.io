@@ -212,3 +212,5 @@ body.brand-auto .cartbtn{background:#d9382f}
 .payrow .small{min-width:110px}.payrow b{flex:1;font-size:16px}
 /* Photos des pièces : toujours carrées et montrées en entier (avant, la hauteur restait à 300 px et la photo était coupée). */
 .pcard img{height:auto}
+/* « En récolte » en vert : ce n'est pas une rupture, le produit vient de notre récolte (demande du propriétaire, 19/12/2026) */
+.oos.crop,.cropt{color:#166534;font-weight:700}
