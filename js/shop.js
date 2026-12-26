@@ -77,6 +77,9 @@
       if (t.length >= 4 && words.some(function (w) { return lev1(w, t) || (w.length > 4 && lev1(w.slice(0, t.length), t)); })) { s = 1; continue; }
       return 0;
     }
+    /* Le plus conforme à ce qui est écrit d'abord (comme dans le logiciel) : le nom exact, le nom qui commence par ce texte, le texte dans le nom, les mots dans le nom, puis le reste (rayon, description, véhicules). « moteur » montre donc d'abord les moteurs, avant les pièces du rayon Moteur. */
+    var nq = norm(q).replace(/\s+/g, ' ').trim(), nn = norm(p.name).replace(/\s+/g, ' ').trim();
+    if (nq) { if (nn === nq) s += 0.9; else if (nn.indexOf(nq) === 0) s += 0.8; else if (nn.indexOf(nq) > 0) s += 0.6; else if (toks.every(function (t) { return nn.indexOf(t) >= 0; })) s += 0.5; }
     return s;
   }
   /* Codes châssis d'une pièce : ceux du nom et ceux de la liste des véhicules (« F25 », « X3 G01 X4 G02 »…). */
