@@ -230,10 +230,18 @@
   }
   function marque(p) { /* seulement la marque BMW (le propriétaire, 26/12/2026) : aucune autre marque ne s'écrit sur la boutique */ var m = String(p.partBrand || '').replace(/\(?\s*(?:neu(?:f|ve)s?\s+)?(?:d['’]\s*)?origine\s*\)?/ig, ' ').replace(/\(?\s*(?:neu(?:f|ve)s?\s+)?adaptables?\s*\)?/ig, ' ').replace(/\bneu(?:f|ve)s?\b/ig, ' ').replace(/\s+/g, ' ').trim(); return /^bmw$/i.test(m) ? 'BMW' : ''; }
   function etat(p) { return p.cond === 'occasion' && COND && COND.occasion ? COND.occasion[FR ? 0 : 1] : ''; }
+  /* « Pour : BMW » (le propriétaire, 26/12/2026 : « oui je veux ») : la marque de la VOITURE, sur une pièce qui n'a pas « Marque : BMW ». Jamais « Marque » ici : une pièce qui n'est pas fabriquée par BMW ne doit pas le laisser croire.
+     D'après les voitures de la pièce (BMW, MINI), sinon une référence BMW de 11 chiffres. Rien pour une pièce d'une autre marque de voiture ou sans voiture connue. */
+  function pour(p) {
+    if (!p || p.cat !== 'bmw' || marque(p)) return '';
+    var b = []; try { carRows(p).forEach(function (x) { var k = String(x[0] || '').toUpperCase(); if ((k === 'BMW' || k === 'MINI') && b.indexOf(k) < 0) b.push(k); }); } catch (e) {}
+    if (!b.length && /^\d{11}(?!\d)/.test(compact(p.ref))) b.push('BMW');
+    return b.sort().join(', ');
+  }
   function fxInfos(p, all) {
     var m = modelsTxt(p), alt = fno(p) ? '' : altTxt(p), a = ach[p.id] || {}, pr = pairs(p);
     /* Le numéro FREY ne s'écrit plus sur la boutique (le propriétaire, 26/12/2026) : « Marque : BMW » quand la fiche le dit, puis « Référence : » (la référence BMW). On trouve encore la pièce en écrivant le numéro FREY. */
-    return (marque(p) ? '<p>' + T('Marque : ', 'Brand: ') + '<b>' + esc(marque(p)) + '</b></p>' : '') + (p.ref ? '<p>' + T('Référence : ', 'Reference: ') + '<b>' + hl(p.ref) + '</b></p>' : '') +
+    return (marque(p) ? '<p>' + T('Marque : ', 'Brand: ') + '<b>' + esc(marque(p)) + '</b></p>' : pour(p) ? '<p>' + T('Pour : ', 'For: ') + '<b>' + esc(pour(p)) + '</b></p>' : '') + (p.ref ? '<p>' + T('Référence : ', 'Reference: ') + '<b>' + hl(p.ref) + '</b></p>' : '') +
       (p.ean ? '<p>EAN : <b>' + hl(p.ean) + '</b></p>' : '') +
       (alt ? '<p' + (all ? '' : ' class="g"') + '>' + T('Numéro de remplacement : ', 'Replacement number: ') + (all ? '<b>' + hl(alt) + '</b>' : hl(alt)) + '</p>' : '') +
       (pr ? '<p class="ic">' + IC.pair + '<span>' + T('Va avec (l\'autre côté) : ', 'Paired with: ') + pr + '</span></p>' : '') +
@@ -580,7 +588,7 @@
       '<p class="price big">' + (pr !== p.price ? '<s>' + money(p.price) + '</s> ' : '') + money(pr) + ' F <span>/ ' + unit(p.unit) + '</span></p>' +
       (weighed(p) ? '<p class="note small">⚖️ ' + T('Prix au kilo : le poids réel est pesé à la préparation. Nous vous appelons si le total change.', 'Price per kilo: the real weight is measured when packing. We call you if the total changes.') + '</p>' : '') +
       '<table class="tbl spec">' +
-      (marque(p) ? '<tr><td>' + T('Marque', 'Brand') + '</td><td>' + esc(marque(p)) + '</td></tr>' : '') +
+      (marque(p) ? '<tr><td>' + T('Marque', 'Brand') + '</td><td>' + esc(marque(p)) + '</td></tr>' : pour(p) ? '<tr><td>' + T('Pour', 'For') + '</td><td>' + esc(pour(p)) + '</td></tr>' : '') +
       (p.ref ? '<tr><td>' + T('Référence', 'Reference') + '</td><td>' + esc(p.ref) + '</td></tr>' : '') +
       (p.cat === 'bmw' ? '<tr><td>' + T('Compatibilité', 'Fits') + '</td><td>' + (p.models && p.models.length ? esc(p.models.join(', ')) : (function () { var cs = window.BMW ? window.BMW.codesIn(p.name) : []; if (!cs.length) return T('Demandez-nous sur WhatsApp', 'Ask us on WhatsApp'); var ms = []; cs.forEach(function (c) { window.BMW.modelsOf(c).forEach(function (m) { if (ms.indexOf(m) < 0) ms.push(m); }); }); return esc(ms.join(', ') + ' (' + cs.join(', ') + ')'); })()) + (p.yearFrom || p.yearTo ? ' · ' + (p.yearFrom || '…') + '–' + (p.yearTo || '…') : '') + '</td></tr>' : '') +
       (engTxt(p) ? '<tr><td>' + T('Moteurs', 'Engines') + '</td><td>' + esc(engTxt(p)) + '</td></tr>' : '') +
