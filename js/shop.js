@@ -230,7 +230,7 @@
   }
   function marque(p) { /* seulement la marque BMW (le propriétaire, 26/12/2026) : aucune autre marque ne s'écrit sur la boutique */ var m = String(p.partBrand || '').replace(/\(?\s*(?:neu(?:f|ve)s?\s+)?(?:d['’]\s*)?origine\s*\)?/ig, ' ').replace(/\(?\s*(?:neu(?:f|ve)s?\s+)?adaptables?\s*\)?/ig, ' ').replace(/\bneu(?:f|ve)s?\b/ig, ' ').replace(/\s+/g, ' ').trim(); return /^bmw$/i.test(m) ? 'BMW' : ''; }
   function etat(p) { return p.cond === 'occasion' && COND && COND.occasion ? COND.occasion[FR ? 0 : 1] : ''; }
-  /* « Marque du véhicule : BMW » (le propriétaire, 26/12/2026 : « on met Marque au lieu de Pour ») : la marque de la VOITURE, sur une pièce dont la fiche ne dit pas « Marque : BMW ». Jamais « Marque : BMW » tout court ici : une pièce qui n'est pas fabriquée par BMW ne doit pas le laisser croire.
+  /* La marque de la VOITURE (BMW, MINI), pour une pièce dont la fiche ne dit pas que la pièce elle-même est de marque BMW. Écrite « Marque : BMW » depuis la v35 (avant : « Pour », puis « Marque du véhicule »), avec la phrase MQ_NOTE qui dit au client ce que le mot veut dire.
      D'après les voitures de la pièce (BMW, MINI), sinon une référence BMW de 11 chiffres.
      Pour toutes les pièces de la boutique (le propriétaire, 26/12/2026 : « pour toutes les pièces qui sont sur le site », v34) : la boutique est celle d'un spécialiste BMW, donc une pièce dont la fiche ne dit pas la voiture (« DEMARREUR », « CAPOT MOTEUR ») est dite pour BMW aussi.
      Rien seulement pour : une autre marque de voiture écrite dans le nom (AUTRE_RX), et ce qui n'est pas une pièce d'une voiture (PASAUTO_RX : huiles et liquides, ampoules, piles et batteries, porte-clés, parfums, pneu, services). */
@@ -244,10 +244,17 @@
     var t = [p.name].concat(p.models || []).join(' ').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
     return AUTRE_RX.test(t) || PASAUTO_RX.test(t) ? '' : 'BMW';
   }
+  /* « Marque : BMW » sur toutes les pièces auto (le propriétaire, 26/12/2026 : « seulement Marque, pas Marque du véhicule ou autre », v35). Ici « Marque » veut dire la marque de la VOITURE.
+     Cette phrase le dit au client, une fois en haut de la liste et une fois dans la fiche d'une pièce : sans elle, il croirait qu'une pièce adaptable est fabriquée par BMW. Ne jamais l'enlever tant que la ligne s'appelle « Marque » tout court. */
+  function MQ_NOTE(small) {
+    return '<p class="fx-mqn" style="' + (small ? 'margin:0 0 5px;font-size:13px;color:#555' : 'margin:0;padding:12px 0;border-bottom:1px solid var(--l);font-size:14px;line-height:1.45;color:#333') + '">' +
+      (small ? T('« Marque » = la marque de la voiture.', '“Make” = the make of the car.') : T('<b>« Marque »</b> = la marque de la voiture. Nous vendons des pièces d\'origine et des pièces adaptables.', '<b>“Make”</b> = the make of the car. We sell genuine and aftermarket parts.')) + '</p>';
+  }
   function fxInfos(p, all) {
     var m = modelsTxt(p), alt = fno(p) ? '' : altTxt(p), a = ach[p.id] || {}, pr = pairs(p);
     /* Le numéro FREY ne s'écrit plus sur la boutique (le propriétaire, 26/12/2026) : « Marque : BMW » quand la fiche le dit, puis « Référence : » (la référence BMW). On trouve encore la pièce en écrivant le numéro FREY. */
-    return (marque(p) ? '<p>' + T('Marque : ', 'Brand: ') + '<b>' + esc(marque(p)) + '</b></p>' : pour(p) ? '<p>' + T('Marque du véhicule : ', 'Vehicle make: ') + '<b>' + esc(pour(p)) + '</b></p>' : '') + (p.ref ? '<p>' + T('Référence : ', 'Reference: ') + '<b>' + hl(p.ref) + '</b></p>' : '') +
+    var mq = marque(p) || pour(p);
+    return (mq ? '<p>' + T('Marque : ', 'Make: ') + '<b>' + esc(mq) + '</b></p>' : '') + (all && mq ? MQ_NOTE(1) : '') + (p.ref ? '<p>' + T('Référence : ', 'Reference: ') + '<b>' + hl(p.ref) + '</b></p>' : '') +
       (p.ean ? '<p>EAN : <b>' + hl(p.ean) + '</b></p>' : '') +
       (alt ? '<p' + (all ? '' : ' class="g"') + '>' + T('Numéro de remplacement : ', 'Replacement number: ') + (all ? '<b>' + hl(alt) + '</b>' : hl(alt)) + '</p>' : '') +
       (pr ? '<p class="ic">' + IC.pair + '<span>' + T('Va avec (l\'autre côté) : ', 'Paired with: ') + pr + '</span></p>' : '') +
@@ -343,7 +350,7 @@
     $('qinfo').hidden = !lost.length;
     $('qinfo').innerHTML = lost.length ? '<p class="fx-lost">' + T('Pas trouvé : ', 'Not found: ') + '<b>' + esc(lost.join(', ')) + '</b> <a target="_blank" rel="noopener" href="https://wa.me/' + S.wa.bmw + '?text=' + encodeURIComponent(T('Bonjour, je cherche ces pièces : ', 'Hello, I am looking for these parts: ') + lost.join(', ')) + '">' + T('Demander sur WhatsApp', 'Ask on WhatsApp') + '</a></p>' : '';
     var pg = pager(l.length);
-    $('list').innerHTML = l.length ? l.slice((page - 1) * per, page * per).map(function (x) { return fxRow(x.p); }).join('') + pg :
+    $('list').innerHTML = l.length ? MQ_NOTE() + l.slice((page - 1) * per, page * per).map(function (x) { return fxRow(x.p); }).join('') + pg :
       '<div class="fx-vide">' + VIDE + '<p>' + (quick === 'wish' ? T('Pas encore de pièce dans vos souhaits : touchez le cœur d\'une pièce.', 'No part in your wish list yet: tap the heart on a part.') : quick === 'cart' ? T('Votre panier est vide.', 'Your cart is empty.') : T('Aucune pièce ne correspond. Demandez-nous directement :', 'No part matches. Ask us directly:')) + '</p>' + (quick === 'wish' || quick === 'cart' ? '' : '<a class="fx-n" target="_blank" rel="noopener" href="https://wa.me/' + S.wa.bmw + '?text=' + encodeURIComponent(T('Bonjour, je cherche : ', 'Hello, I am looking for: ') + (q || multi.join(', ')) + (cars.length ? ' (' + carTxt() + ')' : '')) + '">WhatsApp</a>') + '</div>';
     var nav = view === 'home' ? 'home' : quick === 'stock' ? 'stock' : quick === 'wish' ? 'wish' : 'all';
     [].forEach.call(document.querySelectorAll('.fx-nav [data-nav]'), function (a) { a.classList.toggle('on', a.dataset.nav === nav); });
@@ -594,7 +601,7 @@
       '<p class="price big">' + (pr !== p.price ? '<s>' + money(p.price) + '</s> ' : '') + money(pr) + ' F <span>/ ' + unit(p.unit) + '</span></p>' +
       (weighed(p) ? '<p class="note small">⚖️ ' + T('Prix au kilo : le poids réel est pesé à la préparation. Nous vous appelons si le total change.', 'Price per kilo: the real weight is measured when packing. We call you if the total changes.') + '</p>' : '') +
       '<table class="tbl spec">' +
-      (marque(p) ? '<tr><td>' + T('Marque', 'Brand') + '</td><td>' + esc(marque(p)) + '</td></tr>' : pour(p) ? '<tr><td>' + T('Marque du véhicule', 'Vehicle make') + '</td><td>' + esc(pour(p)) + '</td></tr>' : '') +
+      (marque(p) || pour(p) ? '<tr><td>' + T('Marque', 'Make') + '</td><td>' + esc(marque(p) || pour(p)) + '</td></tr>' : '') +
       (p.ref ? '<tr><td>' + T('Référence', 'Reference') + '</td><td>' + esc(p.ref) + '</td></tr>' : '') +
       (p.cat === 'bmw' ? '<tr><td>' + T('Compatibilité', 'Fits') + '</td><td>' + (p.models && p.models.length ? esc(p.models.join(', ')) : (function () { var cs = window.BMW ? window.BMW.codesIn(p.name) : []; if (!cs.length) return T('Demandez-nous sur WhatsApp', 'Ask us on WhatsApp'); var ms = []; cs.forEach(function (c) { window.BMW.modelsOf(c).forEach(function (m) { if (ms.indexOf(m) < 0) ms.push(m); }); }); return esc(ms.join(', ') + ' (' + cs.join(', ') + ')'); })()) + (p.yearFrom || p.yearTo ? ' · ' + (p.yearFrom || '…') + '–' + (p.yearTo || '…') : '') + '</td></tr>' : '') +
       (engTxt(p) ? '<tr><td>' + T('Moteurs', 'Engines') + '</td><td>' + esc(engTxt(p)) + '</td></tr>' : '') +
