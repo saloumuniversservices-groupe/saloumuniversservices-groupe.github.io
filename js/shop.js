@@ -7,6 +7,8 @@
   var ONLY = (root.dataset.cats || '').split(',').filter(Boolean);
   if (ONLY.length) CATS = CATS.filter(function (c) { return ONLY.indexOf(c.id) >= 0; });
   var SHOPK = root.dataset.shop ? '_' + root.dataset.shop : '';
+  /* Boutique Saloum Automobile : affichage en lignes (grande photo, références, modèles, prix, quantité), filtres à gauche (demande du propriétaire, 26/12/2026). */
+  var AUTO = root.dataset.shop === 'auto', wish = {}, quick = '', multi = [];
   var products = [], cat = CATS[0].id, cart = {}, db = null, veh = {}, onlyCompat = false, loaded = false, fam = '', shown = 48;
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -23,7 +25,7 @@
   var weighed = function (p) { return (p.cat === 'agro' || p.cat === 'legumes' || p.cat === 'cereales' || p.cat === 'tilapia') && p.unit === 'kg'; };
   var catOf = function (id) { return CATS.filter(function (c) { return c.id === id; })[0] || {}; };
   var store = { get: function (k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }, set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
-  cart = store.get('suns_cart' + SHOPK, {}); veh = store.get('suns_bmw', {}); onlyCompat = !!veh.only;
+  cart = store.get('suns_cart' + SHOPK, {}); wish = store.get('suns_souhaits', {}); veh = store.get('suns_bmw', {}); onlyCompat = !!veh.only;
   var save = function () { store.set('suns_cart' + SHOPK, cart); };
 
   // ---------- Recherche tolérante (accents, espaces dans les références, petites fautes) ----------
@@ -43,16 +45,25 @@
   function score(p, q) {
     if (!q) return 1;
     var B = window.BMW;
+    /* Des chiffres : la référence exacte d'abord, puis celles qui finissent par ces chiffres, puis les numéros de remplacement. */
+    var dg = String(q).replace(/[\s.\-]/g, '');
+    if (p.cat === 'bmw' && /^\d{3,}$/.test(dg)) {
+      var rf = compact(p.ref), alt = compact(p.oeAlt);
+      if (rf === dg) return 9;
+      if (rf.slice(-dg.length) === dg || rf.replace(/[a-z]+$/, '').slice(-dg.length) === dg) return 7;
+      if (dg.length >= 6 && alt.indexOf(dg) >= 0) return 5;
+      if (dg.length >= 4 && rf.indexOf(dg) >= 0) return 4;
+    }
     if (B && p.cat === 'bmw') {
       var mq = B.modelIn(q);
       if (mq) {
-        var codes = B.codesOf(mq.model), inName = B.codesIn([p.name, p.ref, p.desc].join(' '));
+        var codes = B.codesOf(mq.model), inName = B.codesIn([p.name, p.ref, p.desc].concat(p.models || []).join(' '));
         var hit = inName.some(function (c) { return codes.indexOf(c) >= 0; }) || (p.models || []).indexOf(mq.model) >= 0 || norm(p.name).indexOf(norm(q)) >= 0;
         if (!hit) return 0;
         return mq.rest ? score(p, mq.rest) && 2 : 2;
       }
     }
-    var text = [p.name, p.nameEn, p.ref, p.desc, p.family, (p.models || []).join(' ')].join(' ');
+    var text = [p.name, p.nameEn, p.ref, p.oeAlt, p.engines, p.desc, p.family, (p.models || []).join(' ')].join(' ');
     var qc = compact(q);
     if (qc.length >= 5 && compact(p.ref).indexOf(qc) >= 0) return 3;
     var hay = norm(text), words = hay.split(/[^a-z0-9]+/);
@@ -65,17 +76,14 @@
     }
     return s;
   }
+  /* Codes châssis d'une pièce : ceux du nom et ceux de la liste des véhicules (« F25 », « X3 G01 X4 G02 »…). */
+  function codesP(p) { return window.BMW ? window.BMW.codesIn([p.name, p.ref].concat(p.models || []).join(' ')) : []; }
   function compatible(p) {
     if (!veh.model) return null;
-    if (!p.models || !p.models.length) {
-      // Pas de modèle saisi : on lit les codes châssis du nom de la pièce.
-      var B = window.BMW, inName = B ? B.codesIn([p.name, p.ref].join(' ')) : [];
-      if (!inName.length) return 'all';
-      var mine = B.codesOf(veh.model, veh.year);
-      return inName.some(function (c) { return mine.indexOf(c) >= 0; });
-    }
-    if (p.models.indexOf(veh.model) < 0) return false;
-    var y = +veh.year;
+    var y = +veh.year, inP = codesP(p), named = (p.models || []).indexOf(veh.model) >= 0;
+    if (!inP.length && !(p.models || []).length) return 'all';
+    var mine = window.BMW ? window.BMW.codesOf(veh.model, veh.year) : [];
+    if (!named && !inP.some(function (c) { return mine.indexOf(c) >= 0; })) return false;
     if (y && ((p.yearFrom && y < p.yearFrom) || (p.yearTo && y > p.yearTo))) return false;
     return true;
   }
@@ -91,12 +99,13 @@
 
   function drawVehicle() {
     if (cat !== 'bmw') { $('veh').innerHTML = ''; return; }
+    if (AUTO && $('veh').contains(document.activeElement)) return;
     var years = []; for (var y = new Date().getFullYear(); y >= 1990; y--) years.push(y);
-    $('veh').innerHTML = '<div class="vehbox"><b>🚗 ' + T('Mon véhicule BMW', 'My BMW') + '</b>' +
+    $('veh').innerHTML = '<div class="vehbox"><b>' + (AUTO ? T('Recherche par modèle de voiture', 'Search by car model') : '🚗 ' + T('Mon véhicule BMW', 'My BMW')) + '</b>' +
       '<div class="row"><select id="vModel" aria-label="' + T('Modèle', 'Model') + '"><option value="">' + T('Modèle…', 'Model…') + '</option>' + MODELS.map(function (m) { return '<option' + (m === veh.model ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select>' +
       '<select id="vYear" aria-label="' + T('Année', 'Year') + '"><option value="">' + T('Année…', 'Year…') + '</option>' + years.map(function (y) { return '<option' + (String(y) === String(veh.year) ? ' selected' : '') + '>' + y + '</option>'; }).join('') + '</select></div>' +
       (veh.model ? '<label class="rad small"><input type="checkbox" id="vOnly"' + (onlyCompat ? ' checked' : '') + '> ' + T('Afficher seulement les pièces compatibles', 'Show compatible parts only') + '</label>' : '<p class="small muted">' + T('Choisissez votre modèle pour voir les pièces compatibles. Vous pouvez aussi chercher par référence d\'origine (OEM).', 'Pick your model to see compatible parts. You can also search by original part number (OEM).') + '</p>') + '</div>';
-    var up = function () { veh = { model: $('vModel').value, year: $('vYear').value, only: onlyCompat }; store.set('suns_bmw', veh); render(); };
+    var up = function () { shown = 48; document.activeElement && document.activeElement.blur(); veh = { model: $('vModel').value, year: $('vYear').value, only: onlyCompat }; store.set('suns_bmw', veh); render(); };
     $('vModel').onchange = up; $('vYear').onchange = up;
     if ($('vOnly')) $('vOnly').onchange = function () { onlyCompat = this.checked; veh.only = onlyCompat; store.set('suns_bmw', veh); render(); };
   }
@@ -139,14 +148,16 @@
     var q = $('q').value.trim();
     // Rayons (familles) de la boutique, rangés par ordre alphabétique
     var fl = $('fam');
-    if (!fl) { fl = document.createElement('div'); fl.id = 'fam'; fl.className = 'chips'; $('qinfo').parentNode.insertBefore(fl, $('qinfo')); fl.onclick = function (e) { var b = e.target.closest('[data-f]'); if (!b) return; fam = b.dataset.f; shown = 48; render(); }; }
+    if (!fl && !AUTO) { fl = document.createElement('div'); fl.id = 'fam'; fl.className = 'chips'; $('qinfo').parentNode.insertBefore(fl, $('qinfo')); fl.onclick = function (e) { var b = e.target.closest('[data-f]'); if (!b) return; fam = b.dataset.f; shown = 48; render(); }; }
     var fc = {}; products.forEach(function (p) { if (p.cat === cat && p.family) fc[p.family] = (fc[p.family] || 0) + 1; });
     var fk = Object.keys(fc).sort(function (x, y) { return x.localeCompare(y, 'fr'); });
     if (fam && !fc[fam]) fam = '';
     fl.hidden = fk.length < 2;
-    fl.innerHTML = '<button type="button" data-f=""' + (fam ? '' : ' class="on"') + '>' + T('Tous les rayons', 'All sections') + '</button>' + fk.map(function (k) { return '<button type="button" data-f="' + esc(k) + '"' + (fam === k ? ' class="on"' : '') + '>' + esc(k) + ' <span class="small">' + fc[k] + '</span></button>'; }).join('');
+    if (AUTO) fl.innerHTML = '<b class="fx-t">' + T('Rayons', 'Sections') + '</b>' + radio('f', '', T('Tous les rayons', 'All sections'), products.filter(function (p) { return p.cat === cat; }).length, !fam) + fk.map(function (k) { return radio('f', k, k, fc[k], fam === k); }).join('');
+    else fl.innerHTML = '<button type="button" data-f=""' + (fam ? '' : ' class="on"') + '>' + T('Tous les rayons', 'All sections') + '</button>' + fk.map(function (k) { return '<button type="button" data-f="' + esc(k) + '"' + (fam === k ? ' class="on"' : '') + '>' + esc(k) + ' <span class="small">' + fc[k] + '</span></button>'; }).join('');
     var l = products.filter(function (p) { return p.cat === cat && (!fam || p.family === fam); }).map(function (p) { return { p: p, s: score(p, q), c: cat === 'bmw' ? compatible(p) : null }; })
       .filter(function (x) { return x.s > 0 && !(onlyCompat && veh.model && x.c === false); });
+    if (AUTO) { renderAuto(l, q); return; }
     l.sort(function (a, b) { return (b.s - a.s) || ((b.c === true) - (a.c === true)) || ((b.c === 'all') - (a.c === 'all')); });
     if (q) { var mq0 = cat === 'bmw' && window.BMW && window.BMW.modelIn(q); $('qinfo').textContent = l.length + ' ' + T('résultat(s) pour', 'result(s) for') + ' « ' + q + ' »' + (mq0 && window.BMW.label(mq0.model) ? ' · BMW ' + mq0.model + ' = ' + window.BMW.label(mq0.model) : ''); }
     if (!q && !fam && l.length > shown) $('qinfo').textContent = l.length + ' ' + T('produits', 'products');
@@ -155,6 +166,78 @@
       T('Demandez-nous directement :', 'Ask us directly:') + '</p><a class="btn small" target="_blank" rel="noopener" href="https://wa.me/' + (S.wa[cat] || S.wa.bmw) + '?text=' + encodeURIComponent(T('Bonjour, je cherche : ', 'Hello, I am looking for: ') + q + (cat === 'bmw' && veh.model ? ' (' + veh.model + ' ' + (veh.year || '') + ')' : '')) + '">💬 WhatsApp</a></div>';
     updateCart();
   }
+  // ---------- Affichage en lignes de la boutique Saloum Automobile (26/12/2026) ----------
+  var IC = {
+    heart: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20.5S3.5 15.6 3.5 9.4A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8.5 2.400c0 6.2-8.5 11.1-8.5 11.100z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+    car: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 17v2M20 17v2M3 17h18v-5l-2-5.500A2 2 0 0 0 17.1 5H6.900A2 2 0 0 0 5 6.500L3 12zM3 12h18M7 14.500h.01M17 14.500h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    eng: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 9V6h7M10.5 6v3M5 9h9l3 3h2v7h-4l-1.5 1.500H8L5 17.500zM5 11H3v5h2M19 13h2v5h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    shield: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3l7.5 3v5.500c0 4.7-3.2 7.9-7.5 9.5-4.3-1.6-7.5-4.8-7.5-9.500V6zM9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    house: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 20V10l8-6 8 6v10h-5v-6H9v6z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>'
+  };
+  function radio(k, v, label, n, on) { return '<label class="fx-r"><input type="radio" name="fx-' + k + '" data-k="' + k + '" value="' + esc(v) + '"' + (on ? ' checked' : '') + '><span>' + esc(label) + '</span><i>' + n + '</i></label>'; }
+  function modelsTxt(p) { var m = (p.models || []).join(' ').replace(/\bFOR\b/gi, ' ').replace(/\s+/g, ' ').trim(); return m || codesP(p).join(' '); }
+  /* Numéros de remplacement : seulement les vrais numéros (7 à 11 caractères), sans la référence de la pièce ni les codes du fournisseur. */
+  function altTxt(p) { var me = compact(p.ref); return String(p.oeAlt || '').split(/\s+/).filter(function (x, i, l) { return /^\d{4}[0-9A-Z]{3,7}$/i.test(x) && me.indexOf(compact(x)) !== 0 && l.indexOf(x) === i; }).slice(0, 6).join(', '); }
+  function stockN(p) { return typeof p.qty === 'number' ? Math.max(0, Math.round(p.qty)) : null; }
+  function fxQty(p, n) { return '<div class="fx-q"><span>' + T('Qté :', 'Qty:') + '</span><div><button type="button" data-a="-" data-id="' + p.id + '" aria-label="' + T('Un de moins', 'One less') + '"' + (n ? '' : ' disabled') + '>−</button><b>' + n + '</b><button type="button" data-a="+" data-id="' + p.id + '" aria-label="' + T('Un de plus', 'One more') + '">+</button></div></div>'; }
+  function fxInfos(p, all) {
+    var m = modelsTxt(p), alt = altTxt(p);
+    return (p.ref ? '<p>' + T('Référence OE : ', 'OE number: ') + '<b>' + esc(p.ref) + '</b></p>' : '') +
+      (alt ? '<p class="g">' + T('Numéro de remplacement : ', 'Replacement number: ') + esc(alt) + '</p>' : '') +
+      (m ? '<p class="g ic">' + IC.car + '<span>' + T('Modèles compatibles : ', 'Fits models: ') + esc(m) + '</span></p>' : '') +
+      (p.engines ? '<p class="ic">' + IC.eng + '<span>' + T('Moteurs : ', 'Engines: ') + esc(String(p.engines)) + '</span></p>' : '') +
+      (p.warranty ? '<p class="ic">' + IC.shield + '<span>' + T('Garantie : ', 'Warranty: ') + esc(p.warranty) + '</span></p>' : '') +
+      (all && p.family ? '<p class="g">' + T('Rayon : ', 'Section: ') + esc(p.family) + '</p>' : '');
+  }
+  function fxRight(p, n) {
+    var out = p.inStock === false, pr = price(p), q = stockN(p);
+    return '<button type="button" class="fx-w' + (wish[p.id] ? ' on' : '') + '" data-w="' + p.id + '">' + IC.heart + '<span>' + (wish[p.id] ? T('Dans mes souhaits', 'In my wish list') : T('Ajouter aux souhaits', 'Add to wish list')) + '</span></button>' +
+      '<p class="fx-st' + (out ? ' no' : '') + '" title="' + T('Stock', 'Stock') + '">' + IC.house + '<span>' + T('Stock :', 'Stock:') + '</span><b>' + (out ? 0 : q === null ? '✓' : q) + '</b></p>' +
+      '<p class="fx-p">' + T('Prix unitaire : ', 'Unit price: ') + (pr !== p.price ? '<s>' + money(p.price) + '</s> ' : '') + '<b>' + money(pr) + ' F</b></p>' +
+      (out ? '<a class="fx-n" target="_blank" rel="noopener" href="' + notifyLink(p) + '">' + T('Commander sur WhatsApp', 'Order on WhatsApp') + '</a>' : fxQty(p, n));
+  }
+  function fxRow(p, c) {
+    var out = p.inStock === false, im = pic(p), bar = p.cond && COND[p.cond] ? COND[p.cond][FR ? 0 : 1] : (out ? T('Sur commande', 'To order') : T('En stock', 'In stock'));
+    return '<article class="fx-row" data-open="' + p.id + '"><div class="fx-im">' + (im ? '<img src="' + im + '" alt="' + esc(pname(p)) + '" loading="lazy" decoding="async" width="180" height="180">' : '<div class="fx-no">' + IC.car + '<small>' + T('Photo bientôt', 'Photo soon') + '</small></div>') + '<span>' + bar + '</span></div>' +
+      '<div class="fx-tx"><h3>' + esc(pname(p)) + '</h3>' + badge(c) + fxInfos(p) + '</div><div class="fx-rt">' + fxRight(p, cart[p.id] || 0) + '</div></article>';
+  }
+  function renderAuto(l, q) {
+    var lost = [];
+    if (multi.length) {
+      var hits = {};
+      l = l.map(function (x) { var best = -1, bs = 0; multi.forEach(function (w, i) { var s = score(x.p, w); if (s > 0) hits[i] = 1; if (s > bs) { bs = s; best = i; } }); x.m = best; x.s = bs; return x; }).filter(function (x) { return x.m >= 0; });
+      lost = multi.filter(function (w, i) { return !hits[i]; });
+    }
+    var st = { '': function () { return true; }, stock: function (p) { return p.inStock !== false; }, cmd: function (p) { return p.inStock === false; }, cart: function (p) { return !!cart[p.id]; }, wish: function (p) { return !!wish[p.id]; } };
+    var N = {}; Object.keys(st).forEach(function (k) { N[k] = l.filter(function (x) { return st[k](x.p); }).length; });
+    $('fxQuick').innerHTML = '<b class="fx-t">' + T('Filtre rapide', 'Quick filter') + '</b>' + radio('q', '', T('Tout', 'All'), N[''], !quick) + radio('q', 'stock', T('En stock', 'In stock'), N.stock, quick === 'stock') + radio('q', 'cmd', T('Sur commande', 'To order'), N.cmd, quick === 'cmd') + radio('q', 'cart', T('Dans le panier', 'In the cart'), N.cart, quick === 'cart') + radio('q', 'wish', T('Mes souhaits', 'My wish list'), N.wish, quick === 'wish');
+    l = l.filter(function (x) { return st[quick](x.p); });
+    l.sort(function (a, b) { return multi.length ? (a.m - b.m) || (b.s - a.s) : (b.s - a.s) || ((b.c === true) - (a.c === true)) || ((b.c === 'all') - (a.c === 'all')); });
+    var what = [q ? '« ' + q + ' »' : '', multi.length ? multi.length + T(' recherches', ' searches') : '', veh.model && onlyCompat ? 'BMW ' + veh.model + (veh.year ? ' ' + veh.year : '') : '', fam, { stock: T('en stock', 'in stock'), cmd: T('sur commande', 'to order'), cart: T('dans le panier', 'in the cart'), wish: T('mes souhaits', 'my wish list') }[quick] || ''].filter(Boolean);
+    $('qinfo').innerHTML = '<b>' + T('Total', 'Total') + ' (' + money(l.length) + ')</b>' + (what.length ? '<span>' + esc(what.join(' · ')) + '</span><button type="button" id="fxAll">' + T('Tout afficher', 'Show all') + '</button>' : '') +
+      (lost.length ? '<p class="fx-lost">' + T('Pas trouvé : ', 'Not found: ') + '<b>' + esc(lost.join(', ')) + '</b> <a target="_blank" rel="noopener" href="https://wa.me/' + S.wa.bmw + '?text=' + encodeURIComponent(T('Bonjour, je cherche ces pièces : ', 'Hello, I am looking for these parts: ') + lost.join(', ')) + '">' + T('Demander sur WhatsApp', 'Ask on WhatsApp') + '</a></p>' : '');
+    $('list').innerHTML = l.length ? l.slice(0, shown).map(function (x) { return fxRow(x.p, x.c); }).join('') + (l.length > shown ? '<div class="fx-more"><button type="button" id="more">' + T('Voir plus de pièces', 'See more parts') + ' (' + money(l.length - shown) + ')</button></div>' : '') :
+      '<div class="fx-vide"><p>' + (quick === 'wish' ? T('Pas encore de pièce dans vos souhaits : touchez le cœur d\'une pièce.', 'No part in your wish list yet: tap the heart on a part.') : quick === 'cart' ? T('Votre panier est vide.', 'Your cart is empty.') : T('Aucune pièce ne correspond. Demandez-nous directement :', 'No part matches. Ask us directly:')) + '</p>' + (quick === 'wish' || quick === 'cart' ? '' : '<a class="fx-n" target="_blank" rel="noopener" href="https://wa.me/' + S.wa.bmw + '?text=' + encodeURIComponent(T('Bonjour, je cherche : ', 'Hello, I am looking for: ') + (q || multi.join(', ')) + (veh.model ? ' (' + veh.model + ' ' + (veh.year || '') + ')' : '')) + '">WhatsApp</a>') + '</div>';
+    [].forEach.call(document.querySelectorAll('[data-nav]'), function (a) { a.classList.toggle('on', a.dataset.nav === (quick || 'all')); });
+    updateCart();
+  }
+  if (AUTO) (function () {
+    var side = $('fxSide'), fb = $('fxFiltre');
+    var top = function () { var y = root.getBoundingClientRect().top + window.scrollY - 140; if (window.scrollY > y) window.scrollTo(0, Math.max(0, y)); };
+    var shut = function () { side.classList.remove('open'); fb.setAttribute('aria-expanded', 'false'); };
+    fb.onclick = function () { fb.setAttribute('aria-expanded', side.classList.toggle('open')); };
+    $('fxMulti').onsubmit = function (e) { e.preventDefault(); multi = $('fxTxt').value.split(/[\n,;]+/).map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 60); shown = 48; $('fxTxt').blur(); shut(); render(); top(); };
+    $('fxReset').onclick = function () { $('fxTxt').value = ''; multi = []; shown = 48; render(); };
+    side.addEventListener('change', function (e) { var k = e.target.dataset && e.target.dataset.k; if (!k) return; if (k === 'q') quick = e.target.value; else fam = e.target.value; shown = 48; shut(); render(); top(); });
+    $('qinfo').onclick = function (e) { if (e.target.id !== 'fxAll') return; $('q').value = ''; $('fxTxt').value = ''; multi = []; quick = ''; fam = ''; onlyCompat = false; veh.only = false; store.set('suns_bmw', veh); shown = 48; render(); };
+    document.addEventListener('click', function (e) {
+      var n = e.target.closest('[data-nav]'), w = e.target.closest('[data-w]');
+      if (n) { e.preventDefault(); if (n.dataset.nav === 'cart') { openCart(); return; } quick = n.dataset.nav === 'all' ? '' : n.dataset.nav; if (!quick) { $('q').value = ''; multi = []; $('fxTxt').value = ''; fam = ''; } shown = 48; render(); top(); return; }
+      if (w) { e.stopPropagation(); var id = w.dataset.w; if (wish[id]) delete wish[id]; else wish[id] = 1; store.set('suns_souhaits', wish); if (quick === 'wish') render(); else [].forEach.call(document.querySelectorAll('[data-w="' + id + '"]'), function (b) { b.classList.toggle('on', !!wish[id]); b.querySelector('span').textContent = wish[id] ? T('Dans mes souhaits', 'In my wish list') : T('Ajouter aux souhaits', 'Add to wish list'); }); }
+    }, true);
+    var up = $('fxUp'); up.onclick = function () { window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    window.addEventListener('scroll', function () { up.hidden = window.scrollY < 700; }, { passive: true });
+  })();
   function badge(c) {
     if (c === true) return '<span class="tag ok">✓ ' + T('Compatible', 'Fits') + ' ' + esc(veh.model) + '</span>';
     if (c === 'all') return '';
@@ -195,7 +278,8 @@
     if (e.target.id === 'more') { shown += 48; render(); return; }
     if (e.target.closest('a')) return;
     var b = e.target.closest('button[data-a]');
-    if (b) { bump(b.dataset.id, b.dataset.a === '+' ? 1 : -1); render(); return; }
+    if (b) { bump(b.dataset.id, b.dataset.a === '+' ? 1 : -1); if (AUTO && quick !== 'cart') { var pp = products.filter(function (x) { return x.id === b.dataset.id; })[0]; b.closest('.fx-q').outerHTML = fxQty(pp, cart[pp.id] || 0); updateCart(); } else render(); return; }
+    if (e.target.closest('[data-w]')) return;
     var c = e.target.closest('[data-open]'); if (c) openProduct(c.dataset.open);
   };
 
@@ -214,11 +298,21 @@
   function openProduct(id) {
     var p = products.filter(function (x) { return x.id === id; })[0]; if (!p) return;
     cat = p.cat; history.replaceState(null, '', '#p=' + encodeURIComponent(id));
-    var photos = (p.photos && p.photos.length ? p.photos : (pic(p) ? [pic(p)] : [])), pr = price(p), c = p.cat === 'bmw' ? compatible(p) : null;
+    /* Photo du fournisseur : la 1re est la petite de la liste, les suivantes sont les grandes. */
+    var phs = p.freyPic && p.photos && p.photos.length > 1 ? p.photos.slice(1) : p.photos;
+    var photos = (phs && phs.length ? phs : (pic(p) ? [pic(p)] : [])), pr = price(p), c = p.cat === 'bmw' ? compatible(p) : null;
     var link = window.SITE_URL + '/' + (FR ? 'boutique.html' : 'shop.html') + '#p=' + encodeURIComponent(id);
     var share = pname(p) + ' – ' + money(pr) + ' F / ' + unit(p.unit) + '\n' + link;
     var ask = T('Bonjour, cette pièce est-elle compatible avec ma BMW ', 'Hello, does this part fit my BMW ') + (veh.model ? veh.model + ' ' + (veh.year || '') : '…') + ' ?\n' + pname(p) + (p.ref ? ' (' + p.ref + ')' : '') + '\n' + link;
-    sheet('<div class="shead"><h3>' + esc(pname(p)) + '</h3><button class="x" data-close aria-label="' + T('Fermer', 'Close') + '">✕</button></div>' +
+    if (AUTO) {
+      sheet('<div class="shead"><h3>' + esc(pname(p)) + '</h3><button class="x" data-close aria-label="' + T('Fermer', 'Close') + '">✕</button></div><div class="fx-d"><div class="fx-dg">' +
+        (photos.length ? '<img id="gMain" class="gmain" src="' + photos[0] + '" alt="' + esc(pname(p)) + '">' + (photos.length > 1 ? '<div class="thumbs">' + photos.map(function (ph, i) { return '<img src="' + ph + '" data-g="' + i + '" class="' + (i ? '' : 'on') + '" alt="Photo ' + (i + 1) + '">'; }).join('') + '</div>' : '') : '<div class="fx-no big">' + IC.car + '<small>' + T('Photo bientôt', 'Photo soon') + '</small></div>') +
+        '</div><div class="fx-dt">' + badge(c) + '<div class="fx-tx">' + fxInfos(p, true) + (p.cond && COND[p.cond] ? '<p>' + T('État : ', 'Condition: ') + '<b>' + COND[p.cond][FR ? 0 : 1] + '</b></p>' : '') + (p.desc ? '<p class="g">' + esc(p.desc).replace(/\n/g, '<br>') + '</p>' : '') + '</div>' +
+        '<div class="fx-rt" id="pq">' + fxRight(p, cart[p.id] || 0) + '</div>' +
+        (p.inStock === false ? '' : '<button type="button" class="fx-go" data-nav="cart">' + T('Voir mon panier', 'See my cart') + '</button>') +
+        '<a class="fx-l" target="_blank" rel="noopener" href="https://wa.me/' + S.wa.bmw + '?text=' + encodeURIComponent(ask) + '">' + T('Vérifier la compatibilité sur WhatsApp', 'Check fit on WhatsApp') + '</a>' +
+        '<a class="fx-l" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(share) + '">' + T('Partager cette pièce', 'Share this part') + '</a></div></div>');
+    } else sheet('<div class="shead"><h3>' + esc(pname(p)) + '</h3><button class="x" data-close aria-label="' + T('Fermer', 'Close') + '">✕</button></div>' +
       (photos.length ? '<img id="gMain" class="gmain" src="' + photos[0] + '" alt="' + esc(pname(p)) + '">' + (photos.length > 1 ? '<div class="thumbs">' + photos.map(function (ph, i) { return '<img src="' + ph + '" data-g="' + i + '" class="' + (i ? '' : 'on') + '" alt="' + T('Photo ', 'Photo ') + (i + 1) + '">'; }).join('') + '</div>' : '') : '') +
       badge(c) +
       '<p class="price big">' + (pr !== p.price ? '<s>' + money(p.price) + '</s> ' : '') + money(pr) + ' F <span>/ ' + unit(p.unit) + '</span></p>' +
@@ -237,7 +331,7 @@
       var g = e.target.closest('[data-g]');
       if (g) { $('gMain').src = photos[+g.dataset.g]; [].forEach.call(document.querySelectorAll('.thumbs img'), function (t) { t.classList.toggle('on', t === g); }); return; }
       var b = e.target.closest('#pq button[data-a]');
-      if (b) { bump(p.id, b.dataset.a === '+' ? 1 : -1); $('pq').innerHTML = qtyCtl(p, cart[p.id] || 0); render(); }
+      if (b) { bump(p.id, b.dataset.a === '+' ? 1 : -1); $('pq').innerHTML = AUTO ? fxRight(p, cart[p.id] || 0) : qtyCtl(p, cart[p.id] || 0); render(); }
     };
   }
 
@@ -249,6 +343,7 @@
     var l = lines(), n = 0, t = 0;
     l.forEach(function (x) { n += x.n; t += x.n * price(x.p); });
     $('cartBtn').hidden = !n; $('cartN').textContent = n; $('cartT').textContent = money(t);
+    if ($('fxCn')) { $('fxCn').textContent = n; $('fxCt').textContent = money(t) + ' F'; }
   }
   $('cartBtn').onclick = openCart;
 
@@ -277,17 +372,21 @@
   function isPickup(z) { return z && /^retrait|^pickup/i.test(norm(z.name)); }
 
   function openCart() {
-    var l = lines(); if (!l.length) { close(); return; }
+    var l = lines();
+    if (!l.length && AUTO) { sheet('<div class="shead"><h3>' + T('Mon panier', 'My cart') + '</h3><button class="x" data-close aria-label="' + T('Fermer', 'Close') + '">✕</button></div><p class="fx-vide">' + T('Votre panier est vide. Touchez + sur une pièce pour l\'ajouter.', 'Your cart is empty. Tap + on a part to add it.') + '</p>'); return; }
+    if (!l.length) { close(); return; }
     var sub = 0, wgh = false;
-    var rows = l.map(function (x) {
+    var rows = l.map(function (x, i) {
       var s = x.n * price(x.p); sub += s; if (weighed(x.p)) wgh = true;
+      if (AUTO) return '<div class="fx-c"><i>' + (i + 1) + '</i>' + (pic(x.p) ? '<img src="' + pic(x.p) + '" alt="" width="84" height="84">' : '<div class="fx-no">' + IC.car + '</div>') + '<div class="fx-ct"><b>' + esc(pname(x.p)) + '</b>' + (x.p.ref ? '<span>' + T('Référence OE : ', 'OE number: ') + '<b>' + esc(x.p.ref) + '</b></span>' : '') + '</div><div class="fx-cm">' + esc(modelsTxt(x.p)) + '</div><div class="fx-cp">' + money(price(x.p)) + ' F</div>' +
+        '<div class="fx-q"><div><button type="button" data-c="-" data-id="' + x.p.id + '" aria-label="−">−</button><b>' + x.n + '</b><button type="button" data-c="+" data-id="' + x.p.id + '" aria-label="+">+</button></div></div><div class="fx-cs">' + money(s) + ' F</div><button type="button" class="fx-cx" data-c="x" data-id="' + x.p.id + '">' + T('Retirer', 'Remove') + '</button></div>';
       return '<div class="cline"><div><b>' + esc(pname(x.p)) + '</b><br><small>' + money(price(x.p)) + ' F / ' + unit(x.p.unit) + '</small></div>' +
         '<div class="qty sm"><button data-c="-" data-id="' + x.p.id + '" aria-label="−">−</button><b>' + x.n + '</b><button data-c="+" data-id="' + x.p.id + '" aria-label="+">+</button></div>' +
         '<div class="r"><b>' + money(s) + ' F</b><br><button class="link" data-c="x" data-id="' + x.p.id + '">' + T('Retirer', 'Remove') + '</button></div></div>';
     }).join('');
     var days = deliveryDays(), cd = countdown(), min = +S.minOrder || 0;
     var req = ' <span class="req">*</span>', opt = ' <span class="opt">(' + T('facultatif', 'optional') + ')</span>';
-    sheet('<div class="shead"><h3>' + T('Mon panier', 'My cart') + '</h3><button class="x" data-close aria-label="' + T('Fermer', 'Close') + '">✕</button></div>' + rows +
+    sheet('<div class="shead"><h3>' + T('Mon panier', 'My cart') + '</h3><button class="x" data-close aria-label="' + T('Fermer', 'Close') + '">✕</button></div>' + (AUTO ? '<div class="fx-c fx-ch"><i>N°</i><span>Image</span><span>' + T('Pièce', 'Part') + '</span><span>' + T('Modèles compatibles', 'Fits models') + '</span><span>' + T('Prix unitaire', 'Unit price') + '</span><span>' + T('Qté', 'Qty') + '</span><span>' + T('Sous-total', 'Subtotal') + '</span><span></span></div>' : '') + rows +
       '<div class="cline tot0"><span>' + T('Sous-total', 'Subtotal') + '</span><b>' + money(sub) + ' F</b></div>' +
       (wgh ? '<p class="note small">⚖️ ' + T('Les produits au kilo sont pesés à la préparation : nous vous appelons si le total change.', 'Items sold by the kilo are weighed when packing: we call you if the total changes.') + '</p>' : '') +
       (min && sub < min ? '<p class="note small">' + T('Montant minimum de commande : ', 'Minimum order: ') + money(min) + ' F</p>' : '') +
