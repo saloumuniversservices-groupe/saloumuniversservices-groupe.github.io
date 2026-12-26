@@ -77,7 +77,8 @@ window.SHOP_CATS = [
   { id: "tilapia", fr: "Poissons", en: "Fish", ico: "🐟" },
   { id: "transport", fr: "Transport et services", en: "Transport & services", ico: "🚚" }
 ];
-window.SHOP_UNITS = { piece: ["pièce", "piece"], kg: ["kg", "kg"], sac: ["sac", "bag"], carton: ["carton", "box"], caisse: ["caisse", "crate"], lot: ["lot", "lot"], litre: ["litre", "litre"] };
+/* Mêmes unités que le logiciel (SU_UNITS) : un plant de pépinière se vend par plant ou par ligne (un rang de plants). Une unité absente d'ici s'écrirait « pièce ». */
+window.SHOP_UNITS = { piece: ["pièce", "piece"], plant: ["plant", "plant"], ligne: ["ligne", "row"], kg: ["kg", "kg"], tonne: ["tonne", "tonne"], sac: ["sac", "bag"], carton: ["carton", "box"], caisse: ["caisse", "crate"], lot: ["lot", "lot"], litre: ["litre", "litre"] };
 window.BMW_MODELS = ["Série 1", "Série 2", "Série 3", "Série 4", "Série 5", "Série 6", "Série 7", "Série 8", "X1", "X2", "X3", "X4", "X5", "X6", "X7", "Z3", "Z4", "i3", "i4", "iX", "Mini"];
 window.PART_COND = { origine: ["Neuf d'origine BMW", "New genuine BMW"], adaptable: ["Neuf adaptable", "New aftermarket"], occasion: ["Occasion contrôlée", "Used, inspected"] };
 window.SITE_URL = "https://saloumuniversservices-groupe.com";

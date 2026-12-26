@@ -35,6 +35,7 @@ Quand vous modifiez l'un de ces fichiers, augmentez son numéro **dans toutes le
 - Les pages HTML sont écrites sur une seule ligne (minifiées à la main). Gardez ce format.
 - `boutique-*.html` et `shop-*.html` ne contiennent qu'un `<div id="shop" data-lang data-cats data-shop>`. Toute la boutique est dans `js/shop.js`.
 - `js/config.js` : Firebase, catégories, unités et réglages par défaut de la boutique (`window.SHOP_*`).
+  **Unités** (le propriétaire, 26/12/2026 : la pépinière se vend aussi par ligne ; `config.js?v=9`) : `SHOP_UNITS` a les mêmes unités que `SU_UNITS` du logiciel : « plant », « ligne » (un rang de plants de la pépinière ; « row » en anglais) et « tonne » ajoutés. Une unité absente de `SHOP_UNITS` s'écrit « pièce » sur la boutique : une nouvelle unité du logiciel s'ajoute donc ici aussi.
 - `js/bmw.js` : liste des modèles BMW (compatibilité des pièces). `js/track.js` : suivi de commande.
 - Vue 360° retirée (décision du propriétaire, 08/12/2026) : `js/spin.js` n'existe plus, les boutiques montrent seulement les photos (gardées chez Cloudflare, medias.saloumuniversservices-groupe.com).
 - **Plus de petites photos** (demande du propriétaire, 26/12/2026 : « ajouter toutes les photos qui ont leurs produits dans le logiciel et supprimer toutes les petites photos, sans toucher aux noms et aux références », `shop.js?v=26`) :
