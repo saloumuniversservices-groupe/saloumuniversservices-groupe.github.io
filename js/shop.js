@@ -217,6 +217,16 @@
   function pairs(p) {
     return String(p.pair || '').split(/\s+/).filter(Boolean).map(function (r) { var o = byRef(r); return o && o.id !== p.id ? '<a href="#p=' + encodeURIComponent(o.id) + '" data-pair="' + o.id + '">' + esc(r) + '</a>' : '<b>' + esc(r) + '</b>'; }).join(', ');
   }
+  /* Moteurs, marque et état (le propriétaire, 26/12/2026) : les moteurs de la fiche, sinon les codes moteur écrits dans le nom (N55, B48…) ;
+     « Neuf adaptable » et « Neuf d'origine » ne s'écrivent plus : seulement la marque de la pièce (case « Marque de la pièce » du logiciel) ; une pièce d'occasion reste dite. */
+  var ENG_RX = /\b(?:N1[2-468]|N2[06]|N4[0235-7]|N5[1-57]|N6[23]|N7[34]|B3[678]|B4[678]|B5[78]|M47|M5[247]|M62|S5[458]|S6[235]|S85)(?=[A-Z]?\d{0,2}[A-Z]?\b)/g;
+  function engTxt(p) {
+    var e = String(p.engines || '').trim(); if (e) return e;
+    if (p.cat !== 'bmw') return '';
+    var o = []; (String(p.name || '').toUpperCase().match(ENG_RX) || []).forEach(function (c) { if (o.indexOf(c) < 0) o.push(c); }); return o.join(' ');
+  }
+  function marque(p) { return String(p.partBrand || '').replace(/\(?\s*(?:neu(?:f|ve)s?\s+)?(?:d['’]\s*)?origine\s*\)?/ig, ' ').replace(/\(?\s*(?:neu(?:f|ve)s?\s+)?adaptables?\s*\)?/ig, ' ').replace(/\bneu(?:f|ve)s?\b/ig, ' ').replace(/\s+/g, ' ').trim(); }
+  function etat(p) { return p.cond === 'occasion' && COND && COND.occasion ? COND.occasion[FR ? 0 : 1] : ''; }
   function fxInfos(p, all) {
     var m = modelsTxt(p), alt = fno(p) ? '' : altTxt(p), a = ach[p.id] || {}, pr = pairs(p);
     return '<p class="fx-n2">' + (fno(p) ? '<span>' + T('N° FREY : ', 'FREY No: ') + '<b>' + hl(fno(p)) + '</b></span>' : '') + (p.ref ? '<span>' + T('Référence OE : ', 'OE: ') + '<b>' + hl(p.ref) + '</b></span>' : '') + '</p>' +
@@ -224,8 +234,9 @@
       (alt ? '<p' + (all ? '' : ' class="g"') + '>' + T('Numéro de remplacement : ', 'Replacement number: ') + (all ? '<b>' + hl(alt) + '</b>' : hl(alt)) + '</p>' : '') +
       (pr ? '<p class="ic">' + IC.pair + '<span>' + T('Va avec (l\'autre côté) : ', 'Paired with: ') + pr + '</span></p>' : '') +
       (m ? '<p class="' + (all ? '' : 'g ') + 'ic">' + IC.car + '<span>' + T('Modèles compatibles : ', 'Applicable models: ') + (all ? '<b>' + esc(m) + '</b>' : esc(m)) + '</span></p>' : '') +
-      (p.engines ? '<p class="ic">' + IC.eng + '<span>' + T('Moteurs : ', 'Engines: ') + esc(String(p.engines)) + '</span></p>' : '') +
-      (p.cond && COND[p.cond] ? '<p class="ic">' + IC.shield + '<span>' + T('État : ', 'Condition: ') + '<b>' + COND[p.cond][FR ? 0 : 1] + '</b></span></p>' : '') +
+      (engTxt(p) ? '<p class="ic">' + IC.eng + '<span>' + T('Moteurs : ', 'Engines: ') + esc(engTxt(p)) + '</span></p>' : '') +
+      (marque(p) ? '<p class="ic">' + IC.shield + '<span>' + T('Marque : ', 'Brand: ') + '<b>' + esc(marque(p)) + '</b></span></p>' : '') +
+      (etat(p) ? '<p class="ic">' + IC.shield + '<span>' + T('État : ', 'Condition: ') + '<b>' + etat(p) + '</b></span></p>' : '') +
       (p.warranty ? '<p class="ic">' + IC.shield + '<span>' + T('Garantie : ', 'Warranty: ') + esc(p.warranty) + '</span></p>' : '') +
       (all && p.family ? '<p>' + T('Rayon : ', 'Section: ') + '<b>' + esc(p.family) + '</b></p>' : '') +
       (all ? '<p class="fx-mine">' + T('Votre numéro : ', 'Your number: ') + '<b>' + esc(mynum[p.id] || '') + '</b><button type="button" data-mine="' + p.id + '" aria-label="' + T('Écrire votre propre numéro pour cette pièce', 'Write your own number for this part') + '">' + IC.pen + '</button></p>' : '') +
@@ -338,7 +349,7 @@
     var bk = function (x) { return x[0] === 'BMW' ? 0 : x[0] === 'MINI' ? 1 : 2; }, cmp = function (a, b) { return String(a).localeCompare(String(b), undefined, { numeric: true }); };
     r.sort(function (a, b) { return bk(a) - bk(b) || cmp(a[0], b[0]) || cmp(a[1], b[1]) || cmp(a[2], b[2]) || (+a[3] || 0) - (+b[3] || 0) || (+a[4] || 0) - (+b[4] || 0); });
     if (r.length || !window.BMW) return r;
-    codesP(p).forEach(function (c) { window.BMW.modelsOf(c).forEach(function (m) { var y = window.BMW.MODELS[m].filter(function (z) { return z[0] === c; })[0]; r.push([m === 'Mini' ? 'MINI' : 'BMW', (FR ? m : m.replace('Série', 'Series')) + ' (' + c + ')', '', y[1], '', y[2] > 2090 ? '' : y[2], '', p.engines || '', '', '', '', '', '', '', '']); }); });
+    codesP(p).forEach(function (c) { window.BMW.modelsOf(c).forEach(function (m) { var y = window.BMW.MODELS[m].filter(function (z) { return z[0] === c; })[0]; r.push([m === 'Mini' ? 'MINI' : 'BMW', (FR ? m : m.replace('Série', 'Series')) + ' (' + c + ')', '', y[1], '', y[2] > 2090 ? '' : y[2], '', engTxt(p), '', '', '', '', '', '', '']); }); });
     return r;
   }
   function tabCars(p) {
@@ -519,7 +530,7 @@
       (pr !== p.price ? '<span class="promo">-' + Math.round(100 - pr * 100 / p.price) + ' %</span>' : '') +
       '<div class="pbody">' + badge(c) + '<h3>' + esc(pname(p)) + '</h3>' +
       (p.ref ? '<p class="ref">' + esc(p.ref) + '</p>' : '') +
-      (p.cond && COND[p.cond] ? '<p class="ref">' + COND[p.cond][FR ? 0 : 1] + '</p>' : '') +
+      (marque(p) || etat(p) ? '<p class="ref">' + esc([marque(p), etat(p)].filter(Boolean).join(' · ')) + '</p>' : '') +
       '<p class="price">' + (pr !== p.price ? '<s>' + money(p.price) + '</s> ' : '') + money(pr) + ' F <span>/ ' + unit(p.unit) + '</span></p>' +
       (out ? '<p class="oos' + (crop(p) ? ' crop' : '') + '">' + (crop(p) ? T('En récolte · disponible sur commande', 'Being harvested · available to order') : T('En rupture · disponible sur commande', 'Out of stock · available to order')) + '</p><a class="btn small notify" target="_blank" rel="noopener" href="' + notifyLink(p) + '">💬 ' + (crop(p) ? T('Commander sur WhatsApp', 'Order on WhatsApp') : T('Me prévenir sur WhatsApp', 'Notify me on WhatsApp')) + '</a>' : qtyCtl(p, n)) +
       '</div></div>';
@@ -568,7 +579,9 @@
       '<table class="tbl spec">' +
       (p.ref ? '<tr><td>' + T('Référence(s) OEM', 'OEM number(s)') + '</td><td>' + esc(p.ref) + '</td></tr>' : '') +
       (p.cat === 'bmw' ? '<tr><td>' + T('Compatibilité', 'Fits') + '</td><td>' + (p.models && p.models.length ? esc(p.models.join(', ')) : (function () { var cs = window.BMW ? window.BMW.codesIn(p.name) : []; if (!cs.length) return T('Demandez-nous sur WhatsApp', 'Ask us on WhatsApp'); var ms = []; cs.forEach(function (c) { window.BMW.modelsOf(c).forEach(function (m) { if (ms.indexOf(m) < 0) ms.push(m); }); }); return esc(ms.join(', ') + ' (' + cs.join(', ') + ')'); })()) + (p.yearFrom || p.yearTo ? ' · ' + (p.yearFrom || '…') + '–' + (p.yearTo || '…') : '') + '</td></tr>' : '') +
-      (p.cond && COND[p.cond] ? '<tr><td>' + T('État', 'Condition') + '</td><td>' + COND[p.cond][FR ? 0 : 1] + '</td></tr>' : '') +
+      (engTxt(p) ? '<tr><td>' + T('Moteurs', 'Engines') + '</td><td>' + esc(engTxt(p)) + '</td></tr>' : '') +
+      (marque(p) ? '<tr><td>' + T('Marque', 'Brand') + '</td><td>' + esc(marque(p)) + '</td></tr>' : '') +
+      (etat(p) ? '<tr><td>' + T('État', 'Condition') + '</td><td>' + etat(p) + '</td></tr>' : '') +
       (p.warranty ? '<tr><td>' + T('Garantie', 'Warranty') + '</td><td>' + esc(p.warranty) + '</td></tr>' : '') +
       '<tr><td>' + T('Disponibilité', 'Availability') + '</td><td>' + (crop(p) ? '<span class="cropt">' + T('En récolte, disponible sur commande', 'Being harvested, available to order') + '</span>' : p.inStock === false ? T('En rupture de stock, disponible sur commande', 'Out of stock, available to order') : '✓ ' + T('En stock', 'In stock')) + '</td></tr></table>' +
       (p.desc ? '<p>' + esc(p.desc).replace(/\n/g, '<br>') + '</p>' : '') +
