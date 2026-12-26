@@ -228,7 +228,7 @@
     if (p.cat !== 'bmw') return '';
     var o = []; (String(p.name || '').toUpperCase().match(ENG_RX) || []).forEach(function (c) { if (o.indexOf(c) < 0) o.push(c); }); return o.join(' ');
   }
-  function marque(p) { return String(p.partBrand || '').replace(/\(?\s*(?:neu(?:f|ve)s?\s+)?(?:d['’]\s*)?origine\s*\)?/ig, ' ').replace(/\(?\s*(?:neu(?:f|ve)s?\s+)?adaptables?\s*\)?/ig, ' ').replace(/\bneu(?:f|ve)s?\b/ig, ' ').replace(/\s+/g, ' ').trim(); }
+  function marque(p) { /* seulement la marque BMW (le propriétaire, 26/12/2026) : aucune autre marque ne s'écrit sur la boutique */ var m = String(p.partBrand || '').replace(/\(?\s*(?:neu(?:f|ve)s?\s+)?(?:d['’]\s*)?origine\s*\)?/ig, ' ').replace(/\(?\s*(?:neu(?:f|ve)s?\s+)?adaptables?\s*\)?/ig, ' ').replace(/\bneu(?:f|ve)s?\b/ig, ' ').replace(/\s+/g, ' ').trim(); return /^bmw$/i.test(m) ? 'BMW' : ''; }
   function etat(p) { return p.cond === 'occasion' && COND && COND.occasion ? COND.occasion[FR ? 0 : 1] : ''; }
   function fxInfos(p, all) {
     var m = modelsTxt(p), alt = fno(p) ? '' : altTxt(p), a = ach[p.id] || {}, pr = pairs(p);
