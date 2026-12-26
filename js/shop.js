@@ -232,13 +232,13 @@
   function etat(p) { return p.cond === 'occasion' && COND && COND.occasion ? COND.occasion[FR ? 0 : 1] : ''; }
   function fxInfos(p, all) {
     var m = modelsTxt(p), alt = fno(p) ? '' : altTxt(p), a = ach[p.id] || {}, pr = pairs(p);
-    return '<p class="fx-n2">' + (fno(p) ? '<span>' + T('N° FREY : ', 'FREY No: ') + '<b>' + hl(fno(p)) + '</b></span>' : '') + (p.ref ? '<span>' + T('Référence OE : ', 'OE: ') + '<b>' + hl(p.ref) + '</b></span>' : '') + '</p>' +
+    /* Le numéro FREY ne s'écrit plus sur la boutique (le propriétaire, 26/12/2026) : « Marque : BMW » quand la fiche le dit, puis « Référence : » (la référence BMW). On trouve encore la pièce en écrivant le numéro FREY. */
+    return (marque(p) ? '<p>' + T('Marque : ', 'Brand: ') + '<b>' + esc(marque(p)) + '</b></p>' : '') + (p.ref ? '<p>' + T('Référence : ', 'Reference: ') + '<b>' + hl(p.ref) + '</b></p>' : '') +
       (p.ean ? '<p>EAN : <b>' + hl(p.ean) + '</b></p>' : '') +
       (alt ? '<p' + (all ? '' : ' class="g"') + '>' + T('Numéro de remplacement : ', 'Replacement number: ') + (all ? '<b>' + hl(alt) + '</b>' : hl(alt)) + '</p>' : '') +
       (pr ? '<p class="ic">' + IC.pair + '<span>' + T('Va avec (l\'autre côté) : ', 'Paired with: ') + pr + '</span></p>' : '') +
       (m ? '<p class="' + (all ? '' : 'g ') + 'ic">' + IC.car + '<span>' + T('Modèles compatibles : ', 'Applicable models: ') + (all ? '<b>' + esc(m) + '</b>' : esc(m)) + '</span></p>' : '') +
       (engTxt(p) ? '<p class="ic">' + IC.eng + '<span>' + T('Moteurs : ', 'Engines: ') + esc(engTxt(p)) + '</span></p>' : '') +
-      (marque(p) ? '<p class="ic">' + IC.shield + '<span>' + T('Marque : ', 'Brand: ') + '<b>' + esc(marque(p)) + '</b></span></p>' : '') +
       (etat(p) ? '<p class="ic">' + IC.shield + '<span>' + T('État : ', 'Condition: ') + '<b>' + etat(p) + '</b></span></p>' : '') +
       (p.warranty ? '<p class="ic">' + IC.shield + '<span>' + T('Garantie : ', 'Warranty: ') + esc(p.warranty) + '</span></p>' : '') +
       (all && p.family ? '<p>' + T('Rayon : ', 'Section: ') + '<b>' + esc(p.family) + '</b></p>' : '') +
@@ -285,7 +285,7 @@
   /* ---------- Accueil : nouveautés et meilleures ventes ---------- */
   function hCard(p, dt) {
     var im = pic(p), m = modelsTxt(p);
-    return '<a class="fx-hc" href="#p=' + encodeURIComponent(p.id) + '" data-pair="' + p.id + '">' + (im ? '<img src="' + im + '" alt="" loading="lazy" width="150" height="150">' : noPic()) + '<b>' + esc(pname(p)) + '</b>' + (fno(p) ? '<span>' + T('N° FREY : ', 'FREY No: ') + '<i>' + esc(fno(p)) + '</i></span>' : '') + (p.ref ? '<span>OE : <i>' + esc(p.ref) + '</i></span>' : '') + (m ? '<span class="m">' + T('Modèles : ', 'Models: ') + esc(m) + '</span>' : '') + (dt && p.createdAt ? '<span>' + T('Ajoutée le ', 'Added on ') + day(p.createdAt) + '</span>' : '') + '<em>' + money(price(p)) + ' F CFA</em></a>';
+    return '<a class="fx-hc" href="#p=' + encodeURIComponent(p.id) + '" data-pair="' + p.id + '">' + (im ? '<img src="' + im + '" alt="" loading="lazy" width="150" height="150">' : noPic()) + '<b>' + esc(pname(p)) + '</b>' + (p.ref ? '<span>' + T('Référence : ', 'Reference: ') + '<i>' + esc(p.ref) + '</i></span>' : '') + (m ? '<span class="m">' + T('Modèles : ', 'Models: ') + esc(m) + '</span>' : '') + (dt && p.createdAt ? '<span>' + T('Ajoutée le ', 'Added on ') + day(p.createdAt) + '</span>' : '') + '<em>' + money(price(p)) + ' F CFA</em></a>';
   }
   function drawHome() {
     var ok = products.filter(function (p) { return p.cat === 'bmw' && p.inStock !== false && pic(p); });
@@ -580,10 +580,10 @@
       '<p class="price big">' + (pr !== p.price ? '<s>' + money(p.price) + '</s> ' : '') + money(pr) + ' F <span>/ ' + unit(p.unit) + '</span></p>' +
       (weighed(p) ? '<p class="note small">⚖️ ' + T('Prix au kilo : le poids réel est pesé à la préparation. Nous vous appelons si le total change.', 'Price per kilo: the real weight is measured when packing. We call you if the total changes.') + '</p>' : '') +
       '<table class="tbl spec">' +
-      (p.ref ? '<tr><td>' + T('Référence(s) OEM', 'OEM number(s)') + '</td><td>' + esc(p.ref) + '</td></tr>' : '') +
+      (marque(p) ? '<tr><td>' + T('Marque', 'Brand') + '</td><td>' + esc(marque(p)) + '</td></tr>' : '') +
+      (p.ref ? '<tr><td>' + T('Référence', 'Reference') + '</td><td>' + esc(p.ref) + '</td></tr>' : '') +
       (p.cat === 'bmw' ? '<tr><td>' + T('Compatibilité', 'Fits') + '</td><td>' + (p.models && p.models.length ? esc(p.models.join(', ')) : (function () { var cs = window.BMW ? window.BMW.codesIn(p.name) : []; if (!cs.length) return T('Demandez-nous sur WhatsApp', 'Ask us on WhatsApp'); var ms = []; cs.forEach(function (c) { window.BMW.modelsOf(c).forEach(function (m) { if (ms.indexOf(m) < 0) ms.push(m); }); }); return esc(ms.join(', ') + ' (' + cs.join(', ') + ')'); })()) + (p.yearFrom || p.yearTo ? ' · ' + (p.yearFrom || '…') + '–' + (p.yearTo || '…') : '') + '</td></tr>' : '') +
       (engTxt(p) ? '<tr><td>' + T('Moteurs', 'Engines') + '</td><td>' + esc(engTxt(p)) + '</td></tr>' : '') +
-      (marque(p) ? '<tr><td>' + T('Marque', 'Brand') + '</td><td>' + esc(marque(p)) + '</td></tr>' : '') +
       (etat(p) ? '<tr><td>' + T('État', 'Condition') + '</td><td>' + etat(p) + '</td></tr>' : '') +
       (p.warranty ? '<tr><td>' + T('Garantie', 'Warranty') + '</td><td>' + esc(p.warranty) + '</td></tr>' : '') +
       '<tr><td>' + T('Disponibilité', 'Availability') + '</td><td>' + (crop(p) ? '<span class="cropt">' + T('En récolte, disponible sur commande', 'Being harvested, available to order') + '</span>' : p.inStock === false ? T('En rupture de stock, disponible sur commande', 'Out of stock, available to order') : '✓ ' + T('En stock', 'In stock')) + '</td></tr></table>' +
@@ -642,7 +642,7 @@
     var sub = 0, wgh = false;
     var rows = l.map(function (x, i) {
       var s = x.n * price(x.p); sub += s; if (weighed(x.p)) wgh = true;
-      if (AUTO) return '<div class="fx-c"><i>' + (i + 1) + '</i>' + (pic(x.p) ? '<img src="' + pic(x.p) + '" alt="" width="84" height="84">' : '<div class="fx-no">' + IC.car + '</div>') + '<div class="fx-ct"><b>' + esc(pname(x.p)) + '</b>' + (fno(x.p) ? '<span>' + T('N° FREY : ', 'FREY No: ') + '<b>' + esc(fno(x.p)) + '</b></span>' : '') + (x.p.ref ? '<span>' + T('Référence OE : ', 'OE: ') + '<b>' + esc(x.p.ref) + '</b></span>' : '') + (mynum[x.p.id] ? '<span>' + T('Votre numéro : ', 'Your number: ') + '<b>' + esc(mynum[x.p.id]) + '</b></span>' : '') + '<input class="fx-ri" data-rem="' + x.p.id + '" maxlength="120" placeholder="' + T('Remarque', 'Remark') + '" aria-label="' + T('Remarque', 'Remark') + '" value="' + esc(rem[x.p.id] || '') + '"></div><div class="fx-cm">' + esc(modelsTxt(x.p)) + '</div><div class="fx-cp">' + money(price(x.p)) + ' F</div>' +
+      if (AUTO) return '<div class="fx-c"><i>' + (i + 1) + '</i>' + (pic(x.p) ? '<img src="' + pic(x.p) + '" alt="" width="84" height="84">' : '<div class="fx-no">' + IC.car + '</div>') + '<div class="fx-ct"><b>' + esc(pname(x.p)) + '</b>' + (x.p.ref ? '<span>' + T('Référence : ', 'Reference: ') + '<b>' + esc(x.p.ref) + '</b></span>' : '') + (mynum[x.p.id] ? '<span>' + T('Votre numéro : ', 'Your number: ') + '<b>' + esc(mynum[x.p.id]) + '</b></span>' : '') + '<input class="fx-ri" data-rem="' + x.p.id + '" maxlength="120" placeholder="' + T('Remarque', 'Remark') + '" aria-label="' + T('Remarque', 'Remark') + '" value="' + esc(rem[x.p.id] || '') + '"></div><div class="fx-cm">' + esc(modelsTxt(x.p)) + '</div><div class="fx-cp">' + money(price(x.p)) + ' F</div>' +
         '<div class="fx-q"><div><button type="button" data-c="-" data-id="' + x.p.id + '" aria-label="−">−</button><input data-cq="' + x.p.id + '" inputmode="numeric" maxlength="5" value="' + x.n + '" aria-label="' + T('Quantité', 'Quantity') + '"><button type="button" data-c="+" data-id="' + x.p.id + '" aria-label="+">+</button></div></div><div class="fx-cs">' + money(s) + ' F</div><button type="button" class="fx-cx" data-c="x" data-id="' + x.p.id + '">' + T('Retirer', 'Remove') + '</button></div>';
       return '<div class="cline"><div><b>' + esc(pname(x.p)) + '</b><br><small>' + money(price(x.p)) + ' F / ' + unit(x.p.unit) + '</small></div>' +
         '<div class="qty sm"><button data-c="-" data-id="' + x.p.id + '" aria-label="−">−</button><b>' + x.n + '</b><button data-c="+" data-id="' + x.p.id + '" aria-label="+">+</button></div>' +
