@@ -231,12 +231,18 @@
   function marque(p) { /* seulement la marque BMW (le propriétaire, 26/12/2026) : aucune autre marque ne s'écrit sur la boutique */ var m = String(p.partBrand || '').replace(/\(?\s*(?:neu(?:f|ve)s?\s+)?(?:d['’]\s*)?origine\s*\)?/ig, ' ').replace(/\(?\s*(?:neu(?:f|ve)s?\s+)?adaptables?\s*\)?/ig, ' ').replace(/\bneu(?:f|ve)s?\b/ig, ' ').replace(/\s+/g, ' ').trim(); return /^bmw$/i.test(m) ? 'BMW' : ''; }
   function etat(p) { return p.cond === 'occasion' && COND && COND.occasion ? COND.occasion[FR ? 0 : 1] : ''; }
   /* « Marque du véhicule : BMW » (le propriétaire, 26/12/2026 : « on met Marque au lieu de Pour ») : la marque de la VOITURE, sur une pièce dont la fiche ne dit pas « Marque : BMW ». Jamais « Marque : BMW » tout court ici : une pièce qui n'est pas fabriquée par BMW ne doit pas le laisser croire.
-     D'après les voitures de la pièce (BMW, MINI), sinon une référence BMW de 11 chiffres. Rien pour une pièce d'une autre marque de voiture ou sans voiture connue. */
+     D'après les voitures de la pièce (BMW, MINI), sinon une référence BMW de 11 chiffres.
+     Pour toutes les pièces de la boutique (le propriétaire, 26/12/2026 : « pour toutes les pièces qui sont sur le site », v34) : la boutique est celle d'un spécialiste BMW, donc une pièce dont la fiche ne dit pas la voiture (« DEMARREUR », « CAPOT MOTEUR ») est dite pour BMW aussi.
+     Rien seulement pour : une autre marque de voiture écrite dans le nom (AUTRE_RX), et ce qui n'est pas une pièce d'une voiture (PASAUTO_RX : huiles et liquides, ampoules, piles et batteries, porte-clés, parfums, pneu, services). */
+  var AUTRE_RX = /\b(?:TOYOTA|MERCEDES|BENZ|PEUGEOT|RENAULT|CITROEN|HYUNDAI|KIA|NISSAN|FORD|VOLKSWAGEN|VW|AUDI|HONDA|MAZDA|MITSUBISHI|SUZUKI|OPEL|FIAT|DACIA|LEXUS|JEEP|CHEVROLET|ISUZU|VOLVO|PORSCHE|SKODA|LAND ROVER|RANGE ROVER)\b/;
+  var PASAUTO_RX = /^(?:HUILE|BARDAHL|MOTOREX|GLACIOL|LIQUI|BIDON|GAZOIL|ESSENCE|DEGRIPPANT|SILICONE|COLLE\b|LUCAS|LAVE[- ]GLACE|STOP FUITE|AMPOULE|LED\b|BATTERIE|PARFUM|PNEUS?\b|LAVAGE|ASSUR|TOLERIE|GRAISSE\b|ADDITIF|NETTOYANT|PORTE?[- ]?A?[- ]?CLE|MOTOCU)|\b(?:BARDAHL|MOTOREX|ABRO|ALLOY|LEATHER|ALUM|CHAIN|CHAINC)\b/;
   function pour(p) {
     if (!p || p.cat !== 'bmw' || marque(p)) return '';
     var b = []; try { carRows(p).forEach(function (x) { var k = String(x[0] || '').toUpperCase(); if ((k === 'BMW' || k === 'MINI') && b.indexOf(k) < 0) b.push(k); }); } catch (e) {}
-    if (!b.length && /^\d{11}(?!\d)/.test(compact(p.ref))) b.push('BMW');
-    return b.sort().join(', ');
+    if (b.length) return b.sort().join(', ');
+    if (/^\d{11}(?!\d)/.test(compact(p.ref))) return 'BMW';
+    var t = [p.name].concat(p.models || []).join(' ').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    return AUTRE_RX.test(t) || PASAUTO_RX.test(t) ? '' : 'BMW';
   }
   function fxInfos(p, all) {
     var m = modelsTxt(p), alt = fno(p) ? '' : altTxt(p), a = ach[p.id] || {}, pr = pairs(p);
