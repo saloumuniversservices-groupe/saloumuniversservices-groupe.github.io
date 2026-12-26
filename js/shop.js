@@ -48,13 +48,14 @@
     /* Des chiffres : la référence exacte d'abord, puis celles qui finissent par ces chiffres, puis les numéros de remplacement. */
     var dg = String(q).replace(/[\s.\-]/g, '');
     if (p.cat === 'bmw' && /^\d{3,}$/.test(dg)) {
-      var rf = compact(p.ref), alt = compact(p.oeAlt);
+      var rf = compact(p.ref), alt = compact(p.oeAlt), fr = AUTO ? compact(fno(p)) : '';
       if (rf === dg) return 9;
-      if (AUTO && (p.freyPic === dg || p.ean === dg)) return 8;
+      if (AUTO && (fr === dg || p.ean === dg)) return 8;
       if (rf.slice(-dg.length) === dg || rf.replace(/[a-z]+$/, '').slice(-dg.length) === dg) return 7;
+      if (fr && fr.slice(-dg.length) === dg) return 6; /* la fin de la référence FREY, comme celle de la référence BMW */
       if (dg.length >= 6 && alt.indexOf(dg) >= 0) return 5;
       if (dg.length >= 4 && rf.indexOf(dg) >= 0) return 4;
-      if (AUTO && dg.length >= 5 && (String(p.freyPic || '').indexOf(dg) >= 0 || String(p.ean || '').indexOf(dg) >= 0)) return 3;
+      if (AUTO && ((dg.length >= 4 && fr.indexOf(dg) >= 0) || (dg.length >= 5 && String(p.ean || '').indexOf(dg) >= 0))) return 3;
     }
     if (B && p.cat === 'bmw') {
       var mq = B.modelIn(q);
@@ -65,7 +66,7 @@
         return mq.rest ? score(p, mq.rest) && 2 : 2;
       }
     }
-    var text = [p.name, p.nameEn, p.ref, p.oeAlt, p.engines, p.desc, p.family, (p.models || []).join(' ')].join(' ');
+    var text = [p.name, p.nameEn, p.ref, p.refFrey, p.oeAlt, p.engines, p.desc, p.family, (p.models || []).join(' ')].join(' ');
     var qc = compact(q);
     if (qc.length >= 5 && compact(p.ref).indexOf(qc) >= 0) return 3;
     var hay = norm(text), words = hay.split(/[^a-z0-9]+/);
@@ -188,6 +189,9 @@
   function radio(k, v, label, n, on) { return '<label class="fx-r' + (on ? ' on' : '') + '"><input type="radio" name="fx-' + k + '" data-k="' + k + '" value="' + esc(v) + '"' + (on ? ' checked' : '') + '><span>' + esc(label) + '</span><i>' + n + '</i></label>'; }
   function modelsTxt(p) { var m = (p.models || []).join(' ').replace(/\bFOR\b/gi, ' ').replace(/\s+/g, ' ').trim(); return m || codesP(p).join(' '); }
   /* Numéros de remplacement : seulement les vrais numéros (7 à 11 caractères), sans la référence de la pièce ni les codes du fournisseur. */
+  /* Deux références par pièce (Cheikh, 26/12/2026) : la référence d'origine BMW (ref) et la référence FREY (refFrey, sinon freyPic) ; on trouve la pièce en écrivant l'une ou l'autre.
+     Une pièce qui a les deux ne montre plus les autres références (numéros de remplacement) ; elles restent cherchées. */
+  function fno(p) { return String((p && (p.refFrey || p.freyPic)) || '').trim(); }
   function altTxt(p) { var me = compact(p.ref); return String(p.oeAlt || '').split(/\s+/).filter(function (x, i, l) { return /^\d{4}[0-9A-Z]{3,7}$/i.test(x) && me.indexOf(compact(x)) !== 0 && l.indexOf(x) === i; }).slice(0, 6).join(', '); }
   function stockN(p) { return typeof p.qty === 'number' ? Math.max(0, Math.round(p.qty)) : null; }
   function byId(id) { return products.filter(function (x) { return x.id === id; })[0]; }
@@ -214,8 +218,8 @@
     return String(p.pair || '').split(/\s+/).filter(Boolean).map(function (r) { var o = byRef(r); return o && o.id !== p.id ? '<a href="#p=' + encodeURIComponent(o.id) + '" data-pair="' + o.id + '">' + esc(r) + '</a>' : '<b>' + esc(r) + '</b>'; }).join(', ');
   }
   function fxInfos(p, all) {
-    var m = modelsTxt(p), alt = altTxt(p), a = ach[p.id] || {}, pr = pairs(p);
-    return '<p class="fx-n2">' + (p.freyPic ? '<span>' + T('N° FREY : ', 'FREY No: ') + '<b>' + hl(p.freyPic) + '</b></span>' : '') + (p.ref ? '<span>' + T('Référence OE : ', 'OE: ') + '<b>' + hl(p.ref) + '</b></span>' : '') + '</p>' +
+    var m = modelsTxt(p), alt = fno(p) ? '' : altTxt(p), a = ach[p.id] || {}, pr = pairs(p);
+    return '<p class="fx-n2">' + (fno(p) ? '<span>' + T('N° FREY : ', 'FREY No: ') + '<b>' + hl(fno(p)) + '</b></span>' : '') + (p.ref ? '<span>' + T('Référence OE : ', 'OE: ') + '<b>' + hl(p.ref) + '</b></span>' : '') + '</p>' +
       (p.ean ? '<p>EAN : <b>' + hl(p.ean) + '</b></p>' : '') +
       (alt ? '<p' + (all ? '' : ' class="g"') + '>' + T('Numéro de remplacement : ', 'Replacement number: ') + (all ? '<b>' + hl(alt) + '</b>' : hl(alt)) + '</p>' : '') +
       (pr ? '<p class="ic">' + IC.pair + '<span>' + T('Va avec (l\'autre côté) : ', 'Paired with: ') + pr + '</span></p>' : '') +
@@ -267,7 +271,7 @@
   /* ---------- Accueil : nouveautés et meilleures ventes ---------- */
   function hCard(p, dt) {
     var im = pic(p), m = modelsTxt(p);
-    return '<a class="fx-hc" href="#p=' + encodeURIComponent(p.id) + '" data-pair="' + p.id + '">' + (im ? '<img src="' + im + '" alt="" loading="lazy" width="150" height="150">' : noPic()) + '<b>' + esc(pname(p)) + '</b>' + (p.freyPic ? '<span>' + T('N° FREY : ', 'FREY No: ') + '<i>' + esc(p.freyPic) + '</i></span>' : '') + (p.ref ? '<span>OE : <i>' + esc(p.ref) + '</i></span>' : '') + (m ? '<span class="m">' + T('Modèles : ', 'Models: ') + esc(m) + '</span>' : '') + (dt && p.createdAt ? '<span>' + T('Ajoutée le ', 'Added on ') + day(p.createdAt) + '</span>' : '') + '<em>' + money(price(p)) + ' F CFA</em></a>';
+    return '<a class="fx-hc" href="#p=' + encodeURIComponent(p.id) + '" data-pair="' + p.id + '">' + (im ? '<img src="' + im + '" alt="" loading="lazy" width="150" height="150">' : noPic()) + '<b>' + esc(pname(p)) + '</b>' + (fno(p) ? '<span>' + T('N° FREY : ', 'FREY No: ') + '<i>' + esc(fno(p)) + '</i></span>' : '') + (p.ref ? '<span>OE : <i>' + esc(p.ref) + '</i></span>' : '') + (m ? '<span class="m">' + T('Modèles : ', 'Models: ') + esc(m) + '</span>' : '') + (dt && p.createdAt ? '<span>' + T('Ajoutée le ', 'Added on ') + day(p.createdAt) + '</span>' : '') + '<em>' + money(price(p)) + ' F CFA</em></a>';
   }
   function drawHome() {
     var ok = products.filter(function (p) { return p.cat === 'bmw' && p.inStock !== false && pic(p); });
@@ -622,7 +626,7 @@
     var sub = 0, wgh = false;
     var rows = l.map(function (x, i) {
       var s = x.n * price(x.p); sub += s; if (weighed(x.p)) wgh = true;
-      if (AUTO) return '<div class="fx-c"><i>' + (i + 1) + '</i>' + (pic(x.p) ? '<img src="' + pic(x.p) + '" alt="" width="84" height="84">' : '<div class="fx-no">' + IC.car + '</div>') + '<div class="fx-ct"><b>' + esc(pname(x.p)) + '</b>' + (x.p.freyPic ? '<span>' + T('N° FREY : ', 'FREY No: ') + '<b>' + esc(x.p.freyPic) + '</b></span>' : '') + (x.p.ref ? '<span>' + T('Référence OE : ', 'OE: ') + '<b>' + esc(x.p.ref) + '</b></span>' : '') + (mynum[x.p.id] ? '<span>' + T('Votre numéro : ', 'Your number: ') + '<b>' + esc(mynum[x.p.id]) + '</b></span>' : '') + '<input class="fx-ri" data-rem="' + x.p.id + '" maxlength="120" placeholder="' + T('Remarque', 'Remark') + '" aria-label="' + T('Remarque', 'Remark') + '" value="' + esc(rem[x.p.id] || '') + '"></div><div class="fx-cm">' + esc(modelsTxt(x.p)) + '</div><div class="fx-cp">' + money(price(x.p)) + ' F</div>' +
+      if (AUTO) return '<div class="fx-c"><i>' + (i + 1) + '</i>' + (pic(x.p) ? '<img src="' + pic(x.p) + '" alt="" width="84" height="84">' : '<div class="fx-no">' + IC.car + '</div>') + '<div class="fx-ct"><b>' + esc(pname(x.p)) + '</b>' + (fno(x.p) ? '<span>' + T('N° FREY : ', 'FREY No: ') + '<b>' + esc(fno(x.p)) + '</b></span>' : '') + (x.p.ref ? '<span>' + T('Référence OE : ', 'OE: ') + '<b>' + esc(x.p.ref) + '</b></span>' : '') + (mynum[x.p.id] ? '<span>' + T('Votre numéro : ', 'Your number: ') + '<b>' + esc(mynum[x.p.id]) + '</b></span>' : '') + '<input class="fx-ri" data-rem="' + x.p.id + '" maxlength="120" placeholder="' + T('Remarque', 'Remark') + '" aria-label="' + T('Remarque', 'Remark') + '" value="' + esc(rem[x.p.id] || '') + '"></div><div class="fx-cm">' + esc(modelsTxt(x.p)) + '</div><div class="fx-cp">' + money(price(x.p)) + ' F</div>' +
         '<div class="fx-q"><div><button type="button" data-c="-" data-id="' + x.p.id + '" aria-label="−">−</button><input data-cq="' + x.p.id + '" inputmode="numeric" maxlength="5" value="' + x.n + '" aria-label="' + T('Quantité', 'Quantity') + '"><button type="button" data-c="+" data-id="' + x.p.id + '" aria-label="+">+</button></div></div><div class="fx-cs">' + money(s) + ' F</div><button type="button" class="fx-cx" data-c="x" data-id="' + x.p.id + '">' + T('Retirer', 'Remove') + '</button></div>';
       return '<div class="cline"><div><b>' + esc(pname(x.p)) + '</b><br><small>' + money(price(x.p)) + ' F / ' + unit(x.p.unit) + '</small></div>' +
         '<div class="qty sm"><button data-c="-" data-id="' + x.p.id + '" aria-label="−">−</button><b>' + x.n + '</b><button data-c="+" data-id="' + x.p.id + '" aria-label="+">+</button></div>' +
