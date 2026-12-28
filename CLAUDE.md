@@ -18,6 +18,7 @@ suivi de commande, pages légales. Publié par GitHub Pages sur https://saloumun
   | `cgv.html` | `terms.html` |
   | `confidentialite.html` | `privacy.html` |
   | `suppression-compte.html` | `delete-account.html` |
+  | `gestion-transport.html` | `gestion-transport-en.html` |
 
   Dans `js/shop.js`, les textes passent par `T('français', 'english')`. La langue vient de `data-lang` sur `#shop`.
 
@@ -66,6 +67,13 @@ Quand vous modifiez l'un de ces fichiers, augmentez son numéro **dans toutes le
   **Sans compte client** (FREY en a un, pas nous) : gardé sur l'appareil seulement (`localStorage`) : souhaits `suns_souhaits`, remarques `suns_remarques`, « Votre numéro » `suns_numeros`, questions `suns_questions`, commandes faites `suns_commandes` et dernière commande de chaque pièce `suns_achats` (« Dernière quantité livrée » est lue dans le suivi `track` de la commande). Les remarques et « Votre numéro » partent dans la remarque de la commande (`remTxt()`, 500 caractères au plus) ; « Mes commandes » › « Ajouter au panier » reprend les mêmes pièces.
   Fait le 26/12/2026 : 544 fiches (322 visibles) ; 539 avec EAN, 495 avec la table des voitures (2 635 voitures dans `settings/shop.cars`), 173 avec la pièce de l'autre côté, 2 185 photos en tout (437 fiches ont 3 photos ou plus). « Meilleures ventes » : champ `top` (1 à 20, `topAt`) calculé ce jour-là d'après les 546 ventes du logiciel (pièces visibles, en stock, avec une photo) ; il ne se refait pas tout seul : à recalculer de temps en temps, ou à faire écrire par le logiciel.
   Pas fait : « Stock entrant » et « Date d'arrivée estimée » (pas de donnée publique), vidéos, prix par quantité.
+- **Page « Gestion Transport Pro »** (le propriétaire, 28/12/2026 : « pourquoi pas directement sur le site », « mais le logiciel doit être téléchargeable ») : `gestion-transport.html` et `gestion-transport-en.html`, adresse courte
+  https://saloumuniversservices-groupe.com/gestion-transport (GitHub Pages ouvre la page sans « .html »). C'est là que tout le monde installe le logiciel de transport ; **le message du code d'accès envoyé aux chauffeurs donne cette adresse** : ne pas la changer.
+  Une carte par appareil, celle de l'appareil du visiteur en premier (« Votre appareil ») : Android (`app/gestion-transport-pro-<version>.apk`, pour le PDG, les gestionnaires et les chauffeurs, code QR `img/qr-gestion-transport.svg`), ordinateur et iPhone
+  (`https://transport.saloumuniversservices-groupe.com/?installer=1` : la fenêtre « Installer le logiciel » s'y ouvre toute seule), puis « Sans rien installer ». Textes en 5 langues dans la page (`T` du script, `data-t`) : `?l=en|es|pt|ar`, sinon la langue du téléphone pour es, pt, ar, sinon celle de la page.
+  **Nouvelle version de l'application Android** : mettre le nouvel APK dans `app/` (même nom avec son numéro), retirer l'ancien, changer le lien, `V` (version, taille en Mo, date) et le texte « Version … » dans les **deux** pages. L'APK vient de GitHub › Transport-Manager-Pro (privé) › Actions › Artifacts ; vérifier son empreinte (« Digest ») et la signature
+  « CN=Gestion Transport Pro, O=Saloum Univers Services Groupe » (sha256 du certificat : bd56cd80…58e090). Jamais la clé de signature ici : ce dépôt est public.
+  Partie « Application » de l'accueil (`index.html`, `en.html`) : touches « Télécharger » et « Ouvrir le logiciel ». Quand l'application sera sur le Play Store, retirer la phrase « pas encore sur le Play Store ».
 - `admin.html` ne sert plus : il redirige vers le logiciel de gestion (https://gestion.saloumuniversservices-groupe.com).
 - `sitemap.xml` et `robots.txt` : à mettre à jour quand une page publique est ajoutée.
 
